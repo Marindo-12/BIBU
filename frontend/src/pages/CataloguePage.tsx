@@ -2,14 +2,15 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { CheckCircle2, Clock, Eye, LayoutGrid, List, Plus, Search, X } from 'lucide-react'
 import { apiGet, apiPost } from '../api'
 import { BookCover } from '../components/BookCover'
-import type { Auteur, Ouvrage } from '../types'
+import type { Auteur, Ouvrage, SessionUser } from '../types'
 
 interface CataloguePageProps {
+  role: SessionUser['role']
   initialQuery?: string
   onOpenOuvrage: (id: number) => void
 }
 
-export function CataloguePage({ initialQuery = '', onOpenOuvrage }: CataloguePageProps) {
+export function CataloguePage({ role, initialQuery = '', onOpenOuvrage }: CataloguePageProps) {
   const [ouvrages, setOuvrages] = useState<Ouvrage[]>([])
   const [auteurs, setAuteurs] = useState<Auteur[]>([])
   const [query, setQuery] = useState(initialQuery)
@@ -121,14 +122,16 @@ export function CataloguePage({ initialQuery = '', onOpenOuvrage }: CataloguePag
                 <LayoutGrid className="w-4 h-4" aria-hidden="true" /> Cartes
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setModalOpen(true)}
-              className="inline-flex items-center gap-gutter-sm px-gutter-md h-11 rounded-md bg-accent text-on-accent font-label text-label-lg hover:opacity-90 transition-colors duration-state-change"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>Ajouter un ouvrage</span>
-            </button>
+            {role !== 'ADHERENT' && (
+              <button
+                type="button"
+                onClick={() => setModalOpen(true)}
+                className="inline-flex items-center gap-gutter-sm px-gutter-md h-11 rounded-md bg-accent text-on-accent font-label text-label-lg hover:opacity-90 transition-colors duration-state-change"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Ajouter un ouvrage</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -309,7 +312,7 @@ export function CataloguePage({ initialQuery = '', onOpenOuvrage }: CataloguePag
       )}
 
       {/* Add Book Modal */}
-      {modalOpen && (
+      {modalOpen && role !== 'ADHERENT' && (
         <div className="fixed inset-0 z-50 bg-primary-dark/50 flex items-center justify-center p-gutter-md">
           <div className="bg-surface border border-outline rounded-lg w-full max-w-2xl p-gutter-xl shadow-lg flex flex-col gap-gutter-lg">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-md">

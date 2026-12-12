@@ -16,4 +16,8 @@ public interface EmpruntRepository extends JpaRepository<Emprunt, Integer> {
     Optional<Emprunt> findForUpdate(@Param("id") Integer id);
 
     long countByAdherentIdAndStatutEmprunt(Integer idAdherent, StatutEmprunt statut);
+
+    long countByStatutEmprunt(StatutEmprunt statut);
+
+    Optional<Emprunt> findFirstByExemplaireIdAndStatutEmprunt(Integer exemplaireId, StatutEmprunt statut);
 }

@@ -12,41 +12,54 @@ import { AdherentsPage } from './pages/AdherentsPage'
 import { StatistiquesPage } from './pages/StatistiquesPage'
 import { AdministrationPage } from './pages/AdministrationPage'
 import { EspaceAdherentPage } from './pages/EspaceAdherentPage'
-import { apiGet } from './api'
+import { apiGet, apiGetCurrentUser, apiLogout, clearAccessToken } from './api'
 import type { PageId, SessionUser, DashboardData } from './types'
+
+const PERMITTED_PAGES: Record<SessionUser['role'], PageId[]> = {
+  ADMIN: ['tableau-de-bord', 'catalogue', 'detail-ouvrage', 'exemplaires', 'auteurs', 'emprunts-retours', 'reservations', 'adherents', 'statistiques', 'administration'],
+  BIBLIOTHECAIRE: ['tableau-de-bord', 'catalogue', 'detail-ouvrage', 'exemplaires', 'auteurs', 'emprunts-retours', 'reservations', 'adherents', 'statistiques'],
+  ADHERENT: ['catalogue', 'detail-ouvrage', 'auteurs', 'portail-adherent'],
+}
 
 export default function App() {
   const [user, setUser] = useState<SessionUser | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
   const [currentPage, setCurrentPage] = useState<PageId>('tableau-de-bord')
   const [detailOuvrageId, setDetailOuvrageId] = useState<number | null>(null)
   const [globalSearch, setGlobalSearch] = useState('')
   const [reservationsCount, setReservationsCount] = useState(0)
   const [overdueCount, setOverdueCount] = useState(0)
 
-  // Load initial user from localStorage
   useEffect(() => {
-    const stored = localStorage.getItem('bibu_user')
-    if (stored) {
-      try { setUser(JSON.parse(stored)) } catch {}
+    if (!localStorage.getItem('bibu_token')) {
+      setAuthLoading(false)
+      return
     }
+    apiGetCurrentUser()
+      .then(setUser)
+      .catch((error: Error) => {
+        clearAccessToken()
+        console.error('Impossible de restaurer la session :', error)
+      })
+      .finally(() => setAuthLoading(false))
   }, [])
 
-  // Load dashboard data for counts
   const loadDashboard = useCallback(async () => {
-    const data = await apiGet<DashboardData>('/api/dashboard')
-    if (data) {
+    try {
+      const data = await apiGet<DashboardData>('/api/dashboard')
       setReservationsCount(data.kpis.reservationsActives)
       setOverdueCount(data.kpis.empruntsEnRetard)
+    } catch (error) {
+      console.error('Impossible de charger les indicateurs du tableau de bord :', error)
     }
   }, [])
 
   useEffect(() => {
-    loadDashboard()
-  }, [loadDashboard])
+    if (user && user.role !== 'ADHERENT') loadDashboard()
+  }, [loadDashboard, user])
 
   const handleLogin = (u: SessionUser) => {
     setUser(u)
-    localStorage.setItem('bibu_user', JSON.stringify(u))
     if (u.role === 'ADHERENT') {
       setCurrentPage('portail-adherent')
     } else {
@@ -54,10 +67,21 @@ export default function App() {
     }
   }
 
+  const handleLogout = useCallback(() => {
+    setUser(null)
+    setCurrentPage('tableau-de-bord')
+    apiLogout().catch((error: Error) => console.error('Erreur lors de la déconnexion :', error))
+  }, [])
+
   const handleNavigate = useCallback((page: PageId, ouvrageId?: number) => {
+    if (page === 'connexion') {
+      handleLogout()
+      return
+    }
+    if (!user || !PERMITTED_PAGES[user.role].includes(page)) return
     if (ouvrageId) setDetailOuvrageId(ouvrageId)
     setCurrentPage(page)
-  }, [])
+  }, [user, handleLogout])
 
   const handleRefreshShell = useCallback(() => {
     loadDashboard()
@@ -90,12 +114,16 @@ export default function App() {
     setCurrentPage('catalogue')
   }, [])
 
+  if (authLoading) {
+    return <div className="min-h-screen flex items-center justify-center">Vérification de la session…</div>
+  }
+
   if (!user) {
     return <ConnexionPage onLogin={handleLogin} />
   }
 
-  // For Adherent role, force portail-adherent page
-  const effectivePage = user.role === 'ADHERENT' ? 'portail-adherent' : currentPage
+  const homePage: PageId = user.role === 'ADHERENT' ? 'portail-adherent' : 'tableau-de-bord'
+  const effectivePage = PERMITTED_PAGES[user.role].includes(currentPage) ? currentPage : homePage
 
   const title = getPageTitle(effectivePage)
 
@@ -105,6 +133,7 @@ export default function App() {
       activePage={effectivePage}
       onNavigate={handleNavigate}
       user={user}
+      onLogout={handleLogout}
       reservationsCount={reservationsCount}
       overdueCount={overdueCount}
       globalSearch={globalSearch}
@@ -121,6 +150,7 @@ export default function App() {
         onNavigateReservations: handleNavigateReservations,
         onVoirOuvrages: handleVoirOuvrages,
         detailOuvrageId,
+        role: user.role,
       })}
     </Layout>
   )
@@ -154,6 +184,7 @@ interface PageRenderProps {
   onNavigateReservations: () => void
   onVoirOuvrages: (auteurNomComplet: string) => void
   detailOuvrageId: number | null
+  role: SessionUser['role']
 }
 
 function renderPage(page: PageId, props: PageRenderProps) {
@@ -167,6 +198,7 @@ function renderPage(page: PageId, props: PageRenderProps) {
     onNavigateReservations,
     onVoirOuvrages,
     detailOuvrageId,
+    role,
   } = props
 
   switch (page) {
@@ -174,11 +206,10 @@ function renderPage(page: PageId, props: PageRenderProps) {
       return (
         <TableauDeBordPage
           onNavigate={onNavigate}
-          onRefreshShell={onRefreshShell}
         />
       )
     case 'catalogue':
-      return <CataloguePage onOpenOuvrage={onOpenOuvrage} />
+      return <CataloguePage role={role} onOpenOuvrage={onOpenOuvrage} />
     case 'detail-ouvrage':
       return (
         <DetailOuvragePage
@@ -188,12 +219,13 @@ function renderPage(page: PageId, props: PageRenderProps) {
           onNavigateExemplaires={onNavigateExemplaires}
           onNavigateReservations={onNavigateReservations}
           onRefreshShell={onRefreshShell}
+          role={role}
         />
       )
     case 'exemplaires':
       return <ExemplairesPage />
     case 'auteurs':
-      return <AuteursPage onVoirOuvrages={onVoirOuvrages} />
+      return <AuteursPage role={role} onVoirOuvrages={onVoirOuvrages} />
     case 'emprunts-retours':
       return <EmpruntsRetoursPage onRefreshShell={onRefreshShell} />
     case 'reservations':

@@ -1,17 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { apiGet } from '../api'
 import type { StatistiquesData } from '../types'
 
 export function StatistiquesPage() {
   const [data, setData] = useState<StatistiquesData | null>(null)
-  const [periode, setPeriode] = useState('Semestre Automne 2026')
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  useEffect(() => {
-    apiGet<StatistiquesData>('/api/statistiques').then(setData).catch(() => {})
-  }, [periode])
+  const load = useCallback(async () => {
+    setLoadError(null)
+    try {
+      setData(await apiGet<StatistiquesData>('/api/statistiques'))
+    } catch (error) {
+      setLoadError((error as Error).message)
+    }
+  }, [])
+
+  useEffect(() => { void load() }, [load])
 
   if (!data) {
-    return <div className="p-gutter-lg font-body text-body-md text-on-neutral-soft">Chargement des statistiques...</div>
+    return (
+      <div className="p-gutter-lg font-body text-body-md text-on-neutral-soft" role={loadError ? 'alert' : undefined}>
+        {loadError ? `Impossible de charger les statistiques : ${loadError}` : 'Chargement des statistiques...'}
+        {loadError && (
+          <button type="button" onClick={load} className="ml-gutter-sm text-primary underline">
+            Réessayer
+          </button>
+        )}
+      </div>
+    )
   }
 
   const maxPrets = Math.max(...data.topOuvrages.map((t) => t.prets), 1)
@@ -24,18 +40,8 @@ export function StatistiquesPage() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <p className="font-body text-body-md text-on-neutral-soft">
-          Analyse de la rotation du fonds documentaire et répartition des emprunts par profil.
+          Statistiques globales du fonds documentaire et des emprunts enregistrés.
         </p>
-        <select
-          aria-label="Période"
-          value={periode}
-          onChange={(e) => setPeriode(e.target.value)}
-          className="h-10 px-gutter-sm rounded-DEFAULT border border-outline bg-surface font-label text-label-md"
-        >
-          <option>Semestre Automne 2026</option>
-          <option>30 derniers jours</option>
-          <option>Année universitaire 2025-2026</option>
-        </select>
       </div>
 
       {/* Top Charts Row */}
@@ -43,7 +49,7 @@ export function StatistiquesPage() {
         <article className="lg:col-span-7 bg-surface border border-outline rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
           <header>
             <h2 className="font-headline text-headline-sm text-primary">Top des ouvrages empruntés</h2>
-            <p className="font-label text-label-md text-on-neutral-soft">Nombre cumulé d&apos;emprunts ({periode})</p>
+            <p className="font-label text-label-md text-on-neutral-soft">Nombre cumulé d&apos;emprunts</p>
           </header>
           <div className="flex flex-col gap-gutter-md">
             {data.topOuvrages.map((item, idx) => {

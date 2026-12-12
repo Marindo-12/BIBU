@@ -1,17 +1,22 @@
 import { useState, useEffect } from 'react'
-import { apiGet } from '../api'
+import { apiGet, apiPatch } from '../api'
 import type { PortailAdherentData, AdherentEmpruntResume } from '../types'
 
 export function EspaceAdherentPage() {
   const [data, setData] = useState<PortailAdherentData | null>(null)
   const [activeTab, setActiveTab] = useState<'mes-emprunts' | 'mes-reservations' | 'profil'>('mes-emprunts')
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    apiGet<PortailAdherentData>('/api/portail').then(setData).catch(() => {})
+    apiGet<PortailAdherentData>('/api/portail').then(setData).catch((err: Error) => setError(err.message))
   }, [])
 
   if (!data) {
-    return <div className="p-gutter-lg font-body text-body-md text-on-neutral-soft">Chargement de votre espace...</div>
+    return (
+      <div className="p-gutter-lg font-body text-body-md text-on-neutral-soft">
+        {error ?? 'Chargement de votre espace...'}
+      </div>
+    )
   }
 
   const adherent = data.adherent
@@ -25,6 +30,7 @@ export function EspaceAdherentPage() {
             Bienvenue, {adherent.prenom} {adherent.nom} • {adherent.categorieNom} • {adherent.email}
           </p>
         </div>
+        {error && <div className="p-gutter-sm rounded-DEFAULT bg-danger-soft text-on-danger-soft">{error}</div>}
         <div className="flex items-center gap-gutter-sm">
           <span className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${adherent.statutAdherent === 'ACTIF' ? 'bg-on-success-soft text-success' : 'bg-on-danger-soft text-danger'}`}>
             {adherent.statutAdherent}
@@ -125,14 +131,24 @@ export function EspaceAdherentPage() {
                     <td className="px-gutter-md py-gutter-sm font-label text-label-md">{r.dateExpiration || '—'}</td>
                     <td className="px-gutter-md py-gutter-sm">
                       {r.statutReservation === 'EN_ATTENTE' && (
-                        <button className="px-gutter-sm py-gutter-xs rounded-DEFAULT border border-outline bg-surface font-label text-label-sm text-danger">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await apiPatch(`/api/reservations/${r.id}/annuler`)
+                              setData(await apiGet<PortailAdherentData>('/api/portail'))
+                              setError(null)
+                            } catch (err) {
+                              setError((err as Error).message)
+                            }
+                          }}
+                          className="px-gutter-sm py-gutter-xs rounded-DEFAULT border border-outline bg-surface font-label text-label-sm text-danger"
+                        >
                           Annuler
                         </button>
                       )}
                       {r.statutReservation === 'DISPONIBLE' && (
-                        <button className="px-gutter-sm py-gutter-xs rounded-DEFAULT bg-primary text-on-primary font-label text-label-sm">
-                          Retirer
-                        </button>
+                        <span className="font-label text-label-sm text-on-neutral-soft">À retirer au guichet</span>
                       )}
                     </td>
                   </tr>

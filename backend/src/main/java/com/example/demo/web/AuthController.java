@@ -1,0 +1,136 @@
+package com.example.demo.web;
+
+import com.example.demo.entity.RoleUtilisateur;
+import com.example.demo.entity.Utilisateur;
+import com.example.demo.security.JwtUtil;
+import com.example.demo.security.TotpUtil;
+import com.example.demo.repository.UtilisateurRepository;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.Authentication;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+@RestController
+@RequestMapping("/api/auth")
+@Validated
+public class AuthController {
+
+    private final AuthenticationManager authenticationManager;
+    private final JwtUtil jwtUtil;
+    private final UtilisateurRepository utilisateurRepository;
+    private final TotpUtil totpUtil;
+
+    public AuthController(AuthenticationManager authenticationManager,
+                          JwtUtil jwtUtil,
+                          UtilisateurRepository utilisateurRepository,
+                          TotpUtil totpUtil) {
+        this.authenticationManager = authenticationManager;
+        this.jwtUtil = jwtUtil;
+        this.utilisateurRepository = utilisateurRepository;
+        this.totpUtil = totpUtil;
+    }
+
+    public record LoginRequest(
+            @NotBlank String identifiant,
+            @NotBlank String password
+    ) {}
+
+    public record LoginResponse(
+            String token,
+            RoleUtilisateur role,
+            boolean configuration2faRequise,
+            boolean verification2faRequise,
+            UserInfo utilisateur
+    ) {}
+
+    public record VerifyTwoFactorRequest(@NotBlank String code) {}
+
+    public record UserInfo(
+            Integer id,
+            String identifiant,
+            String nom,
+            String prenom,
+            String email,
+            RoleUtilisateur role,
+            Integer adherentId,
+            String categorie
+    ) {}
+
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
+        try {
+            Authentication authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.identifiant(), request.password())
+            );
+            Utilisateur utilisateur = (Utilisateur) authentication.getPrincipal();
+            boolean configurationRequise = !utilisateur.isDeuxFacteursActifs()
+                    || utilisateur.getSecret2fa() == null;
+            return ResponseEntity.ok(new LoginResponse(
+                    jwtUtil.generatePreAuthenticationToken(utilisateur.getIdentifiant()),
+                    utilisateur.getRole(),
+                    configurationRequise,
+                    !configurationRequise,
+                    toUserInfo(utilisateur)
+            ));
+        } catch (AuthenticationException e) {
+            return ResponseEntity.status(401).body(Map.of("error", "Identifiant ou mot de passe invalide"));
+        }
+    }
+
+    @PostMapping("/verify-2fa")
+    public ResponseEntity<?> verifyTwoFactor(Authentication authentication,
+                                             @Valid @RequestBody VerifyTwoFactorRequest request) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof Utilisateur utilisateur)) {
+            return ResponseEntity.status(401).build();
+        }
+        if (utilisateur.getSecret2fa() == null
+                || !totpUtil.validateCode(utilisateur.getSecret2fa(), request.code())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Code 2FA invalide"));
+        }
+        if (!utilisateur.isDeuxFacteursActifs()) {
+            utilisateur.setDeuxFacteursActifs(true);
+            utilisateurRepository.save(utilisateur);
+        }
+        return ResponseEntity.ok(new LoginResponse(
+                jwtUtil.generateAuthenticationToken(utilisateur.getIdentifiant(), utilisateur.getRole()),
+                utilisateur.getRole(),
+                false,
+                false,
+                toUserInfo(utilisateur)
+        ));
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<?> me(Authentication authentication) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof Utilisateur utilisateur)) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(toUserInfo(utilisateur));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout() {
+        return ResponseEntity.ok(Map.of("message", "Déconnexion réussie"));
+    }
+
+    private UserInfo toUserInfo(Utilisateur utilisateur) {
+        return new UserInfo(
+                utilisateur.getId(),
+                utilisateur.getIdentifiant(),
+                utilisateur.getNom(),
+                utilisateur.getPrenom(),
+                utilisateur.getEmail(),
+                utilisateur.getRole(),
+                utilisateur.getAdherent() != null ? utilisateur.getAdherent().getId() : null,
+                utilisateur.getAdherent() != null && utilisateur.getAdherent().getCategorie() != null
+                        ? utilisateur.getAdherent().getCategorie().getNomCategorie()
+                        : utilisateur.getRole().name()
+        );
+    }
+}

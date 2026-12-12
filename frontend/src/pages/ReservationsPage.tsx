@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ListOrdered, Plus, X } from 'lucide-react'
-import { apiGet, apiPost } from '../api'
+import { apiGet, apiPatch, apiPost } from '../api'
 import type { Adherent, Ouvrage, ReservationRecord } from '../types'
 
 interface ReservationsPageProps {
@@ -15,6 +15,7 @@ export function ReservationsPage({ onRefreshShell }: ReservationsPageProps) {
   const [idOuvrage, setIdOuvrage] = useState('')
   const [idAdherent, setIdAdherent] = useState('')
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   const load = useCallback(() => {
     Promise.all([
@@ -23,11 +24,12 @@ export function ReservationsPage({ onRefreshShell }: ReservationsPageProps) {
       apiGet<Adherent[]>('/api/adherents'),
     ])
       .then(([r, o, a]) => {
+        setLoadError(null)
         setReservations(r ?? [])
         setOuvrages(o ?? [])
         setAdherents(a ?? [])
       })
-      .catch(() => {})
+      .catch((error: Error) => setLoadError(error.message))
   }, [])
 
   useEffect(load, [load])
@@ -51,7 +53,7 @@ export function ReservationsPage({ onRefreshShell }: ReservationsPageProps) {
   async function handleRemettre(id: number) {
     setFeedback(null)
     try {
-      await apiPost(`/api/reservations/${id}/remettre`)
+      await apiPatch(`/api/reservations/${id}/remettre`)
       setFeedback({ ok: true, text: 'Exemplaire remis en prêt et réservation marquée satisfaite.' })
       load()
       onRefreshShell()
@@ -63,7 +65,7 @@ export function ReservationsPage({ onRefreshShell }: ReservationsPageProps) {
   async function handleAnnuler(id: number) {
     setFeedback(null)
     try {
-      await apiPost(`/api/reservations/${id}/annuler`)
+      await apiPatch(`/api/reservations/${id}/annuler`)
       setFeedback({ ok: true, text: 'Réservation annulée. La file FIFO a été mise à jour.' })
       load()
       onRefreshShell()
@@ -105,6 +107,11 @@ export function ReservationsPage({ onRefreshShell }: ReservationsPageProps) {
           <button type="button" onClick={() => setFeedback(null)}>
             <X className="w-4 h-4" />
           </button>
+        </div>
+      )}
+      {loadError && (
+        <div className="p-gutter-sm px-gutter-md rounded-DEFAULT bg-danger-soft text-on-danger-soft font-label text-label-md" role="alert">
+          Impossible de charger les réservations : {loadError}
         </div>
       )}
 

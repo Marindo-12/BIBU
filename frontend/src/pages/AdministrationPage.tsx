@@ -1,13 +1,23 @@
 import { useState, useEffect } from 'react'
 import { apiGet, apiPost, apiPut, apiPatch } from '../api'
-import type { Parametre, CategorieProfil } from '../types'
+import type { Parametre, CategorieProfil, ComptePersonnel } from '../types'
 
 export function AdministrationPage() {
-  const [activeTab, setActiveTab] = useState<'parametres' | 'categories'>('parametres')
+  const [activeTab, setActiveTab] = useState<'parametres' | 'categories' | 'comptes'>('parametres')
   const [parametres, setParametres] = useState<Parametre[]>([])
   const [categories, setCategories] = useState<CategorieProfil[]>([])
+  const [comptes, setComptes] = useState<ComptePersonnel[]>([])
   const [editCode, setEditCode] = useState<string | null>(null)
   const [editValue, setEditValue] = useState('')
+  const [accountError, setAccountError] = useState<string | null>(null)
+  const [newAccount, setNewAccount] = useState({
+    identifiant: '',
+    motDePasse: '',
+    nom: '',
+    prenom: '',
+    email: '',
+    role: 'BIBLIOTHECAIRE' as ComptePersonnel['role'],
+  })
 
   // Load data
   const loadParametres = async () => {
@@ -18,11 +28,28 @@ export function AdministrationPage() {
     const data = await apiGet<CategorieProfil[]>('/api/admin/categories')
     if (data) setCategories(data)
   }
+  const loadComptes = async () => {
+    const data = await apiGet<ComptePersonnel[]>('/api/admin/utilisateurs')
+    setComptes(data)
+  }
 
   useEffect(() => {
     loadParametres()
     loadCategories()
+    loadComptes()
   }, [])
+
+  const handleCreateAccount = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setAccountError(null)
+    try {
+      await apiPost<ComptePersonnel>('/api/admin/utilisateurs', newAccount)
+      setNewAccount({ identifiant: '', motDePasse: '', nom: '', prenom: '', email: '', role: 'BIBLIOTHECAIRE' })
+      await loadComptes()
+    } catch (error) {
+      setAccountError((error as Error).message)
+    }
+  }
 
   // Save parameter
   const handleSaveParam = async (code: string) => {
@@ -84,6 +111,14 @@ export function AdministrationPage() {
           className={`px-gutter-md py-gutter-sm rounded-DEFAULT font-label text-label-md ${activeTab === 'categories' ? 'bg-primary text-on-primary' : 'bg-surface-container-low hover:bg-surface-container'}`}
         >
           Catégories de profils
+        </button>
+        <button
+          role="tab"
+          aria-selected={activeTab === 'comptes'}
+          onClick={() => setActiveTab('comptes')}
+          className={`px-gutter-md py-gutter-sm rounded-DEFAULT font-label text-label-md ${activeTab === 'comptes' ? 'bg-primary text-on-primary' : 'bg-surface-container-low hover:bg-surface-container'}`}
+        >
+          Comptes &amp; rôles
         </button>
       </div>
 
@@ -239,6 +274,68 @@ export function AdministrationPage() {
                 </div>
               ))}
             </div>
+          </section>
+        </>
+      )}
+
+      {activeTab === 'comptes' && (
+        <>
+          <section className="bg-surface border border-outline rounded-md p-gutter-lg shadow-sm">
+            <h2 className="font-headline text-headline-sm text-primary mb-gutter-md">Créer un compte de personnel</h2>
+            <p className="font-body text-body-md text-on-neutral-soft mb-gutter-md">
+              La double authentification sera configurée à la première connexion.
+            </p>
+            {accountError && <p role="alert" className="mb-gutter-md text-danger">{accountError}</p>}
+            <form className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md" onSubmit={handleCreateAccount}>
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-sm">Identifiant *</span>
+                <input required value={newAccount.identifiant} onChange={(e) => setNewAccount({ ...newAccount, identifiant: e.target.value })} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline" />
+              </label>
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-sm">Mot de passe initial *</span>
+                <input required type="password" autoComplete="new-password" minLength={12} value={newAccount.motDePasse} onChange={(e) => setNewAccount({ ...newAccount, motDePasse: e.target.value })} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline" />
+              </label>
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-sm">Rôle *</span>
+                <select value={newAccount.role} onChange={(e) => setNewAccount({ ...newAccount, role: e.target.value as ComptePersonnel['role'] })} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline bg-surface">
+                  <option value="BIBLIOTHECAIRE">Bibliothécaire</option>
+                  <option value="ADMIN">Administrateur</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-sm">Nom *</span>
+                <input required value={newAccount.nom} onChange={(e) => setNewAccount({ ...newAccount, nom: e.target.value })} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline" />
+              </label>
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-sm">Prénom *</span>
+                <input required value={newAccount.prenom} onChange={(e) => setNewAccount({ ...newAccount, prenom: e.target.value })} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline" />
+              </label>
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-sm">Email</span>
+                <input type="email" value={newAccount.email} onChange={(e) => setNewAccount({ ...newAccount, email: e.target.value })} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline" />
+              </label>
+              <button type="submit" className="sm:col-span-2 lg:col-span-3 justify-self-start px-gutter-md h-10 rounded-md bg-primary text-on-primary font-label">
+                Créer le compte
+              </button>
+            </form>
+          </section>
+
+          <section className="bg-surface border border-outline rounded-md overflow-hidden shadow-sm">
+            <header className="px-gutter-lg py-gutter-md border-b border-outline">
+              <h2 className="font-headline text-headline-sm text-primary">Comptes de personnel</h2>
+            </header>
+            {comptes.length === 0 ? (
+              <p className="p-gutter-lg text-on-neutral-soft">Aucun compte de personnel.</p>
+            ) : (
+              <ul className="divide-y divide-outline">
+                {comptes.map((compte) => (
+                  <li key={compte.id} className="px-gutter-lg py-gutter-md flex justify-between gap-gutter-md">
+                    <span>{compte.prenom} {compte.nom} · {compte.identifiant}</span>
+                    <span className="text-on-neutral-soft">{compte.role} · 2FA {compte.deuxFacteursActifs ? 'activée' : 'à configurer'}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </>
       )}

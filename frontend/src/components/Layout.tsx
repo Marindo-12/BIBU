@@ -22,6 +22,7 @@ interface LayoutProps {
   title: string
   activePage: PageId
   onNavigate: (page: PageId) => void
+  onLogout: () => void
   user: SessionUser
   reservationsCount: number
   overdueCount: number
@@ -37,6 +38,7 @@ export function Layout({
   title,
   activePage,
   onNavigate,
+  onLogout,
   user,
   reservationsCount,
   overdueCount,
@@ -49,6 +51,8 @@ export function Layout({
 }: LayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
+  const isStaff = user.role !== 'ADHERENT'
+  const isAdmin = user.role === 'ADMIN'
 
   const navClass = (page: PageId, alsoActive?: PageId) => {
     const isActive = activePage === page || (alsoActive !== undefined && activePage === alsoActive)
@@ -81,13 +85,15 @@ export function Layout({
         </button>
 
         <nav aria-label="Navigation principale" className="flex flex-col gap-gutter-md">
-          <div className="flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-sm text-on-primary/60 px-gutter-sm">Vue générale</span>
-            <button type="button" onClick={() => { onNavigate('tableau-de-bord'); setMobileOpen(false) }} className={navClass('tableau-de-bord')}>
-              <LayoutDashboard className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span>Tableau de bord</span>
-            </button>
-          </div>
+          {isStaff && (
+            <div className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-sm text-on-primary/60 px-gutter-sm">Vue générale</span>
+              <button type="button" onClick={() => { onNavigate('tableau-de-bord'); setMobileOpen(false) }} className={navClass('tableau-de-bord')}>
+                <LayoutDashboard className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span>Tableau de bord</span>
+              </button>
+            </div>
+          )}
 
           <div className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-sm text-on-primary/60 px-gutter-sm">Gestion documentaire</span>
@@ -95,17 +101,19 @@ export function Layout({
               <LibraryBig className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span>Catalogue</span>
             </button>
-            <button type="button" onClick={() => { onNavigate('exemplaires'); setMobileOpen(false) }} className={navClass('exemplaires')}>
-              <BookCopy className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span>Exemplaires</span>
-            </button>
+            {isStaff && (
+              <button type="button" onClick={() => { onNavigate('exemplaires'); setMobileOpen(false) }} className={navClass('exemplaires')}>
+                <BookCopy className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span>Exemplaires</span>
+              </button>
+            )}
             <button type="button" onClick={() => { onNavigate('auteurs'); setMobileOpen(false) }} className={navClass('auteurs')}>
               <UserPen className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span>Auteurs</span>
             </button>
           </div>
 
-          <div className="flex flex-col gap-gutter-xs">
+          {isStaff && <div className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-sm text-on-primary/60 px-gutter-sm">Circulation</span>
             <button type="button" onClick={() => { onNavigate('emprunts-retours'); setMobileOpen(false) }} className={navClass('emprunts-retours')}>
               <ArrowLeftRight className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -124,42 +132,46 @@ export function Layout({
                 {reservationsCount}
               </span>
             </button>
-          </div>
+          </div>}
 
-          <div className="flex flex-col gap-gutter-xs">
+          {isStaff && <div className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-sm text-on-primary/60 px-gutter-sm">Gestion des personnes</span>
             <button type="button" onClick={() => { onNavigate('adherents'); setMobileOpen(false) }} className={navClass('adherents')}>
               <Users className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span>Adhérents</span>
             </button>
-          </div>
+          </div>}
 
-          <div className="flex flex-col gap-gutter-xs">
+          {isStaff && <div className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-sm text-on-primary/60 px-gutter-sm">Pilotage &amp; Admin</span>
             <button type="button" onClick={() => { onNavigate('statistiques'); setMobileOpen(false) }} className={navClass('statistiques')}>
               <ChartNoAxesCombined className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span>Statistiques</span>
             </button>
-            <button type="button" onClick={() => { onNavigate('administration'); setMobileOpen(false) }} className={navClass('administration')}>
-              <Settings2 className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span>Administration</span>
-            </button>
-          </div>
+            {isAdmin && (
+              <button type="button" onClick={() => { onNavigate('administration'); setMobileOpen(false) }} className={navClass('administration')}>
+                <Settings2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span>Administration</span>
+              </button>
+            )}
+          </div>}
         </nav>
       </div>
 
       <div className="p-gutter-md border-t border-primary-dark flex flex-col gap-gutter-xs">
+        {!isStaff && (
+          <button
+            type="button"
+            onClick={() => { onNavigate('portail-adherent'); setMobileOpen(false) }}
+            className="flex items-center gap-gutter-sm px-gutter-sm h-10 rounded-DEFAULT text-on-primary/85 hover:bg-primary-dark hover:text-on-primary font-label text-label-md transition-colors duration-state-change w-full text-left"
+          >
+            <CircleUserRound className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span>Mon espace</span>
+          </button>
+        )}
         <button
           type="button"
-          onClick={() => { onNavigate('portail-adherent'); setMobileOpen(false) }}
-          className="flex items-center gap-gutter-sm px-gutter-sm h-10 rounded-DEFAULT text-on-primary/85 hover:bg-primary-dark hover:text-on-primary font-label text-label-md transition-colors duration-state-change w-full text-left"
-        >
-          <CircleUserRound className="w-5 h-5 shrink-0" aria-hidden="true" />
-          <span>Vue Adhérent</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => { onNavigate('connexion'); setMobileOpen(false) }}
+          onClick={() => { onLogout(); setMobileOpen(false) }}
           className="flex items-center gap-gutter-sm px-gutter-sm h-10 rounded-DEFAULT text-on-primary/75 hover:bg-primary-dark hover:text-on-primary font-label text-label-md transition-colors duration-state-change w-full text-left"
         >
           <LogOut className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -210,7 +222,7 @@ export function Layout({
               <>
                 <h1 className="font-headline text-headline-md text-primary truncate">{title}</h1>
                 <span className="hidden sm:inline-block font-label text-label-md text-primary bg-surface-container-low px-gutter-sm py-gutter-xs rounded-DEFAULT tabular-nums shrink-0">
-                  12/12/2026
+                  {new Date().toLocaleDateString('fr-FR')}
                 </span>
               </>
             )}
@@ -218,7 +230,7 @@ export function Layout({
 
           {headerRight ?? (
             <div className="flex items-center gap-gutter-md">
-              <form
+              {isStaff && <form
                 onSubmit={(e) => {
                   e.preventDefault()
                   onGlobalSearchSubmit(globalSearch)
@@ -235,9 +247,9 @@ export function Layout({
                   placeholder="Rechercher ouvrage, adhérent, code-barres..."
                   className="w-full h-10 pl-9 pr-gutter-md rounded-DEFAULT border border-outline bg-background text-on-surface font-body text-body-md placeholder:text-on-neutral-soft focus:border-accent focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 />
-              </form>
+              </form>}
 
-              <div className="relative">
+              {isStaff && <div className="relative">
                 <button
                   type="button"
                   aria-label="Notifications"
@@ -275,7 +287,7 @@ export function Layout({
                     </button>
                   </div>
                 )}
-              </div>
+              </div>}
 
               <div className="flex items-center gap-gutter-sm pl-gutter-sm border-l border-outline">
                 <div className="w-9 h-9 rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center shrink-0">

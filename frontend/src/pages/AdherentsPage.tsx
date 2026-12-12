@@ -17,7 +17,10 @@ export function AdherentsPage({ onRefreshShell }: AdherentsPageProps) {
 
   const [nom, setNom] = useState('')
   const [prenom, setPrenom] = useState('')
-  const [idCategorie, setIdCategorie] = useState('1')
+  const [idCategorie, setIdCategorie] = useState('')
+  const [numeroInscription, setNumeroInscription] = useState('')
+  const [identifiant, setIdentifiant] = useState('')
+  const [motDePasse, setMotDePasse] = useState('')
   const [email, setEmail] = useState('')
   const [telephone, setTelephone] = useState('')
 
@@ -29,13 +32,13 @@ export function AdherentsPage({ onRefreshShell }: AdherentsPageProps) {
       .then(([a, cat]) => {
         setAdherents(a ?? [])
         setCategories(cat ?? [])
+        if (!idCategorie && cat?.length) setIdCategorie(String(cat[0].id))
         if (selectedId === null) {
-          const lucas = a?.find((x) => x.numeroInscription === 'ETU-2025-1104') ?? a?.[0]
-          if (lucas) setSelectedId(lucas.id)
+          if (a?.[0]) setSelectedId(a[0].id)
         }
       })
       .catch((e: Error) => setError(e.message))
-  }, [selectedId])
+  }, [selectedId, idCategorie])
 
   useEffect(load, [load])
 
@@ -60,19 +63,23 @@ export function AdherentsPage({ onRefreshShell }: AdherentsPageProps) {
         nom,
         prenom,
         idCategorie: Number(idCategorie),
+        numeroInscription,
+        identifiant,
+        motDePasse,
         email,
         telephone,
       })
-      if (created) {
-        setNom('')
-        setPrenom('')
-        setEmail('')
-        setTelephone('')
-        setModalOpen(false)
-        setSelectedId(created.id)
-        load()
-        onRefreshShell()
-      }
+      setNom('')
+      setPrenom('')
+      setNumeroInscription('')
+      setIdentifiant('')
+      setMotDePasse('')
+      setEmail('')
+      setTelephone('')
+      setModalOpen(false)
+      setSelectedId(created.id)
+      load()
+      onRefreshShell()
     } catch (err) {
       setError((err as Error).message)
     }
@@ -303,6 +310,16 @@ export function AdherentsPage({ onRefreshShell }: AdherentsPageProps) {
                   <input type="text" required value={prenom} onChange={(e) => setPrenom(e.target.value)} className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong" />
                 </label>
               </div>
+              <div className="grid grid-cols-2 gap-gutter-md">
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md">N° d&apos;inscription *</span>
+                  <input type="text" required value={numeroInscription} onChange={(e) => setNumeroInscription(e.target.value)} className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong" />
+                </label>
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md">Identifiant de connexion *</span>
+                  <input type="text" required value={identifiant} onChange={(e) => setIdentifiant(e.target.value)} className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong" />
+                </label>
+              </div>
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md">Catégorie de profil *</span>
                 <select value={idCategorie} onChange={(e) => setIdCategorie(e.target.value)} className="h-11 px-gutter-sm rounded-DEFAULT border border-outline-strong bg-surface">
@@ -321,6 +338,10 @@ export function AdherentsPage({ onRefreshShell }: AdherentsPageProps) {
                 <label className="flex flex-col gap-gutter-xs">
                   <span className="font-label text-label-md">Téléphone</span>
                   <input type="text" value={telephone} onChange={(e) => setTelephone(e.target.value)} className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong" />
+                </label>
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md">Mot de passe temporaire (12 caractères min.) *</span>
+                  <input type="password" autoComplete="new-password" minLength={12} required value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong" />
                 </label>
               </div>
               <div className="flex justify-end gap-gutter-sm pt-gutter-sm border-t border-outline">

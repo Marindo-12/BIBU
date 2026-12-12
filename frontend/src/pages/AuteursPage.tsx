@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Search, UserPlus, X } from 'lucide-react'
 import { apiGet, apiPost } from '../api'
-import type { Auteur } from '../types'
+import type { Auteur, SessionUser } from '../types'
 
 interface AuteursPageProps {
+  role: SessionUser['role']
   onVoirOuvrages: (auteurNomComplet: string) => void
 }
 
@@ -14,7 +15,7 @@ const ROLE_TEXT: Record<string, string> = {
   DIRECTEUR: 'Directeur',
 }
 
-export function AuteursPage({ onVoirOuvrages }: AuteursPageProps) {
+export function AuteursPage({ role, onVoirOuvrages }: AuteursPageProps) {
   const [auteurs, setAuteurs] = useState<Auteur[]>([])
   const [query, setQuery] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
@@ -77,14 +78,14 @@ export function AuteursPage({ onVoirOuvrages }: AuteursPageProps) {
             className="w-full h-11 pl-10 pr-gutter-md rounded-DEFAULT border border-outline-strong bg-surface font-body text-body-md focus:border-accent focus:outline-none"
           />
         </div>
-        <button
+        {role !== 'ADHERENT' && <button
           type="button"
           onClick={() => setModalOpen(true)}
           className="inline-flex items-center gap-gutter-sm px-gutter-md h-11 rounded-md bg-accent text-on-accent font-label text-label-lg hover:opacity-90"
         >
           <UserPlus className="w-4 h-4" aria-hidden="true" />
           <span>Ajouter un auteur</span>
-        </button>
+        </button>}
       </section>
 
       {error && (
@@ -142,7 +143,7 @@ export function AuteursPage({ onVoirOuvrages }: AuteursPageProps) {
         </div>
       </section>
 
-      {modalOpen && (
+      {modalOpen && role !== 'ADHERENT' && (
         <div className="fixed inset-0 z-50 bg-primary-dark/50 flex items-center justify-center p-gutter-md">
           <div className="bg-surface border border-outline rounded-lg w-full max-w-lg p-gutter-xl shadow-lg flex flex-col gap-gutter-md">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">

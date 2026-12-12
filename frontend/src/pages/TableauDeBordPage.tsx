@@ -9,37 +9,39 @@ import {
   LibraryBig,
   UserPlus,
 } from 'lucide-react'
-import { apiGet, apiPost } from '../api'
+import { apiGet } from '../api'
 import type { DashboardData, PageId } from '../types'
 
 interface TableauDeBordPageProps {
   onNavigate: (page: PageId) => void
-  onRefreshShell: () => void
 }
 
-export function TableauDeBordPage({ onNavigate, onRefreshShell }: TableauDeBordPageProps) {
+export function TableauDeBordPage({ onNavigate }: TableauDeBordPageProps) {
   const [data, setData] = useState<DashboardData | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  const load = useCallback(() => {
-    apiGet<DashboardData>('/api/dashboard').then(setData).catch(() => {})
+  const load = useCallback(async () => {
+    setLoadError(null)
+    try {
+      setData(await apiGet<DashboardData>('/api/dashboard'))
+    } catch (error) {
+      setLoadError((error as Error).message)
+    }
   }, [])
 
-  useEffect(load, [load])
-
-  async function relancer(idEmprunt: number) {
-    try {
-      const res = await apiPost<{ message: string }>(`/api/emprunts/${idEmprunt}/relancer`)
-      if (res) setNotice(res.message)
-      load()
-      onRefreshShell()
-    } catch (err) {
-      setNotice((err as Error).message)
-    }
-  }
+  useEffect(() => { void load() }, [load])
 
   if (!data) {
-    return <div className="p-gutter-lg font-body text-body-md text-on-neutral-soft">Chargement du tableau de bord...</div>
+    return (
+      <div className="p-gutter-lg font-body text-body-md text-on-neutral-soft" role={loadError ? 'alert' : undefined}>
+        {loadError ? `Impossible de charger le tableau de bord : ${loadError}` : 'Chargement du tableau de bord...'}
+        {loadError && (
+          <button type="button" onClick={load} className="ml-gutter-sm text-primary underline">
+            Réessayer
+          </button>
+        )}
+      </div>
+    )
   }
 
   const maxY = 160
@@ -73,15 +75,6 @@ export function TableauDeBordPage({ onNavigate, onRefreshShell }: TableauDeBordP
           </button>
         </div>
       </div>
-
-      {notice && (
-        <div className="p-gutter-sm px-gutter-md rounded-DEFAULT bg-success-soft text-on-success-soft font-label text-label-md flex items-center justify-between">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} className="font-label text-label-sm underline">
-            Fermer
-          </button>
-        </div>
-      )}
 
       {/* 4 KPI Cards */}
       <section aria-label="Indicateurs clés" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
@@ -152,7 +145,7 @@ export function TableauDeBordPage({ onNavigate, onRefreshShell }: TableauDeBordP
           <header className="flex items-center justify-between gap-gutter-sm">
             <div>
               <h2 className="font-headline text-headline-sm text-primary">Évolution des emprunts et retours</h2>
-              <p className="font-label text-label-md text-on-neutral-soft">7 derniers jours ouvrés (05/12/2026 – 12/12/2026)</p>
+              <p className="font-label text-label-md text-on-neutral-soft">Activité des 7 derniers jours</p>
             </div>
             <div className="flex items-center gap-gutter-md">
               <span className="inline-flex items-center gap-gutter-xs font-label text-label-sm text-on-neutral-soft">
@@ -248,13 +241,12 @@ export function TableauDeBordPage({ onNavigate, onRefreshShell }: TableauDeBordP
                   <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">Ouvrage &amp; Exemplaire</th>
                   <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">Échéance</th>
                   <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">Retard</th>
-                  <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline">
                 {data.overdueLoans.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-gutter-lg px-gutter-md font-body text-body-md text-on-neutral-soft text-center">
+                    <td colSpan={4} className="py-gutter-lg px-gutter-md font-body text-body-md text-on-neutral-soft text-center">
                       Aucun emprunt en retard.
                     </td>
                   </tr>
@@ -280,15 +272,6 @@ export function TableauDeBordPage({ onNavigate, onRefreshShell }: TableauDeBordP
                       <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-danger-soft text-on-danger-soft font-label text-label-sm tabular-nums">
                         <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> {loan.joursRetard} jours
                       </span>
-                    </td>
-                    <td className="py-gutter-md px-gutter-md text-right">
-                      <button
-                        type="button"
-                        onClick={() => relancer(loan.id)}
-                        className="px-gutter-sm h-8 rounded-DEFAULT border border-outline-strong bg-surface text-primary font-label text-label-sm hover:bg-surface-container-low"
-                      >
-                        Relancer
-                      </button>
                     </td>
                   </tr>
                 ))}

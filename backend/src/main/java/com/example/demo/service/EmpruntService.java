@@ -89,6 +89,47 @@ public class EmpruntService {
         return EmpruntResultat.de(emprunt);
     }
 
+    public EmpruntResultat retournerParCodeBarres(String codeBarres) {
+        Exemplaire exemplaire = exemplaires.findByCodeBarres(codeBarres)
+                .orElseThrow(() -> introuvable("Exemplaire introuvable"));
+
+        Emprunt emprunt = emprunts.findFirstByExemplaireIdAndStatutEmprunt(exemplaire.getId(), StatutEmprunt.EN_COURS)
+                .orElseThrow(() -> introuvable("Aucun emprunt en cours pour cet exemplaire"));
+
+        return retourner(emprunt.getId());
+    }
+
+    public EmpruntResultat prolonger(Integer idEmprunt) {
+        LocalDateTime maintenant = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        Emprunt emprunt = emprunts.findForUpdate(idEmprunt)
+                .orElseThrow(() -> introuvable("Emprunt introuvable"));
+        if (emprunt.getStatutEmprunt() != StatutEmprunt.EN_COURS) {
+            throw refus("Cet emprunt n'est pas en cours");
+        }
+
+        Adherent adherent = emprunt.getAdherent();
+        CategorieProfil categorie = adherent.getCategorie();
+
+        // Vérifier le nombre de renouvellements
+        Byte maxRenouvellements = 2; // Valeur par défaut, pourrait venir d'un paramètre
+        if (emprunt.getNombreRenouvellements() >= maxRenouvellements) {
+            throw refus("Nombre maximum de renouvellements atteint");
+        }
+
+        // Vérifier s'il y a une réservation en attente sur cet exemplaire
+        boolean aReservation = reservations.existsByExemplaireAttribueIdAndStatutReservation(
+                emprunt.getExemplaire().getId(), StatutReservation.EN_ATTENTE);
+        if (aReservation) {
+            throw refus("Une réservation est en attente sur cet exemplaire");
+        }
+
+        // Prolonger de la durée d'emprunt de la catégorie
+        emprunt.setDateRetourPrevue(emprunt.getDateRetourPrevue().plusDays(categorie.getDureeEmpruntJours()));
+        emprunt.setNombreRenouvellements((byte) (emprunt.getNombreRenouvellements() + 1));
+
+        return EmpruntResultat.de(emprunts.save(emprunt));
+    }
+
     private static RegleMetierException introuvable(String message) {
         return new RegleMetierException(HttpStatus.NOT_FOUND, message);
     }

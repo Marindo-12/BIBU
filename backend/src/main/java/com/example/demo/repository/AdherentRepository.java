@@ -14,4 +14,6 @@ public interface AdherentRepository extends JpaRepository<Adherent, Integer> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select x from Adherent x where x.id = :id")
     Optional<Adherent> findForUpdate(@Param("id") Integer id);
+
+    Optional<Adherent> findByNumeroInscription(String numeroInscription);
 }

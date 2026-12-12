@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { AlertCircle, BookCheck, BookPlus, Check, CheckCircle2 } from 'lucide-react'
-import { apiGet, apiPost } from '../api'
+import { apiGet, apiPatch, apiPost } from '../api'
 import type { Adherent, EmpruntRecord } from '../types'
 
 interface EmpruntsRetoursPageProps {
@@ -17,22 +17,23 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
   const [filterTab, setFilterTab] = useState<'ALL' | 'EN_COURS' | 'RETARD' | 'RETOURNE'>('ALL')
   const [loanFeedback, setLoanFeedback] = useState<{ ok: boolean; text: string } | null>(null)
   const [returnFeedback, setReturnFeedback] = useState<{ ok: boolean; text: string } | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
 
   const load = useCallback(() => {
     Promise.all([apiGet<Adherent[]>('/api/adherents'), apiGet<EmpruntRecord[]>('/api/emprunts')])
       .then(([a, e]) => {
+        setLoadError(null)
         setAdherents(a ?? [])
         setEmprunts(e ?? [])
         setNowMs(Date.now())
         if (!selectedAdherentId) {
-          const camille = a?.find((x) => x.numeroInscription === 'ETU-2026-0418') ?? a?.[0]
-          if (camille) setSelectedAdherentId(String(camille.id))
+          if (a?.[0]) setSelectedAdherentId(String(a[0].id))
         }
         const firstOverdue = e?.find((l) => l.estEnRetard)
         if (firstOverdue && !returnCode) setReturnCode(firstOverdue.codeBarres)
       })
-      .catch(() => {})
+      .catch((error: Error) => setLoadError(error.message))
   }, [selectedAdherentId, returnCode])
 
   useEffect(load, [load])
@@ -117,7 +118,7 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
   async function handleProlonger(id: number) {
     setLoanFeedback(null)
     try {
-      const res = await apiPost<{ dateRetourPrevue: string }>(`/api/emprunts/${id}/prolonger`)
+      const res = await apiPatch<{ dateRetourPrevue: string }>(`/api/emprunts/${id}/prolonger`)
       if (res) {
         setLoanFeedback({
           ok: true,
@@ -137,6 +138,11 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
 
   return (
     <>
+      {loadError && (
+        <div className="p-gutter-sm px-gutter-md rounded-DEFAULT bg-danger-soft text-on-danger-soft font-label text-label-md" role="alert">
+          Impossible de charger les emprunts et adhérents : {loadError}
+        </div>
+      )}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
         {/* New Loan Panel */}
         <article className="lg:col-span-7 bg-surface border border-outline rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">

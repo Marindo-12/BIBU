@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ArrowLeft, Bookmark, Pencil, Plus, X } from 'lucide-react'
 import { apiGet, apiPost, apiPut } from '../api'
 import { BookCover } from '../components/BookCover'
-import type { Adherent, OuvrageDetail } from '../types'
+import type { Adherent, OuvrageDetail, SessionUser } from '../types'
 
 interface DetailOuvragePageProps {
+  role: SessionUser['role']
   ouvrageId: number
   onBack: () => void
   onBorrowCopy: (codeBarres: string) => void
@@ -21,6 +22,7 @@ const ROLE_LABELS: Record<string, string> = {
 }
 
 export function DetailOuvragePage({
+  role,
   ouvrageId,
   onBack,
   onBorrowCopy,
@@ -40,7 +42,11 @@ export function DetailOuvragePage({
   const [editResume, setEditResume] = useState('')
 
   const load = useCallback(() => {
-    Promise.all([apiGet<OuvrageDetail>(`/api/ouvrages/${ouvrageId}`), apiGet<Adherent[]>('/api/adherents')])
+    const ouvrageRequest = apiGet<OuvrageDetail>(`/api/ouvrages/${ouvrageId}`)
+    const loadOuvrage = role === 'ADHERENT'
+      ? ouvrageRequest.then((ouvrage) => [ouvrage, [] as Adherent[]] as const)
+      : Promise.all([ouvrageRequest, apiGet<Adherent[]>('/api/adherents')])
+    loadOuvrage
       .then(([o, a]) => {
         setOuvrage(o)
         setAdherents(a ?? [])
@@ -51,15 +57,18 @@ export function DetailOuvragePage({
         }
       })
       .catch((e: Error) => setMessage({ ok: false, text: e.message }))
-  }, [ouvrageId])
+  }, [ouvrageId, role])
 
   useEffect(load, [load])
 
   async function handleReserve(e: FormEvent) {
     e.preventDefault()
-    if (!selectedAdherentId) return
+    if (role !== 'ADHERENT' && !selectedAdherentId) return
     try {
-      await apiPost('/api/reservations', { idAdherent: Number(selectedAdherentId), idOuvrage: ouvrageId })
+      await apiPost('/api/reservations', {
+        idAdherent: role === 'ADHERENT' ? undefined : Number(selectedAdherentId),
+        idOuvrage: ouvrageId,
+      })
       setReserveModalOpen(false)
       setMessage({ ok: true, text: 'Réservation enregistrée dans la file FIFO.' })
       load()
@@ -101,13 +110,13 @@ export function DetailOuvragePage({
         </button>
 
         <div className="flex items-center gap-gutter-sm">
-          <button
+          {role !== 'ADHERENT' && <button
             type="button"
             onClick={() => setEditModalOpen(true)}
             className="inline-flex items-center gap-gutter-xs px-gutter-md h-10 rounded-md bg-surface text-primary border border-outline-strong font-label text-label-lg hover:bg-surface-container-low"
           >
             <Pencil className="w-4 h-4" aria-hidden="true" /> Modifier
-          </button>
+          </button>}
           <button
             type="button"
             onClick={() => setReserveModalOpen(true)}
@@ -220,13 +229,13 @@ export function DetailOuvragePage({
               {ouvrage.exemplaires.length} copie(s) rattachée(s) à cet ouvrage (RG19 à RG22)
             </p>
           </div>
-          <button
+          {role !== 'ADHERENT' && <button
             type="button"
             onClick={onNavigateExemplaires}
             className="inline-flex items-center gap-gutter-xs px-gutter-md h-9 rounded-DEFAULT border border-outline-strong bg-surface text-primary font-label text-label-sm hover:bg-surface-container-low"
           >
             <Plus className="w-4 h-4" aria-hidden="true" /> Ajouter un exemplaire
-          </button>
+          </button>}
         </header>
 
         <div className="overflow-x-auto">
@@ -266,7 +275,7 @@ export function DetailOuvragePage({
                     </span>
                   </td>
                   <td className="py-gutter-md px-gutter-md text-right">
-                    {ex.statutExemplaire === 'DISPONIBLE' && ex.etat !== 'DETERIORE' ? (
+                    {role !== 'ADHERENT' && ex.statutExemplaire === 'DISPONIBLE' && ex.etat !== 'DETERIORE' ? (
                       <button
                         type="button"
                         onClick={() => onBorrowCopy(ex.codeBarres)}
@@ -303,24 +312,28 @@ export function DetailOuvragePage({
               <p className="font-body text-body-md text-on-neutral-soft">
                 Ouvrage : <strong className="text-primary">{ouvrage.titre}</strong>
               </p>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Adhérent demandeur *</span>
-                <select
-                  required
-                  value={selectedAdherentId}
-                  onChange={(e) => setSelectedAdherentId(e.target.value)}
-                  className="h-11 px-gutter-sm rounded-DEFAULT border border-outline-strong bg-surface"
-                >
-                  <option value="">Choisir un adhérent</option>
-                  {adherents
-                    .filter((a) => a.statutAdherent === 'ACTIF')
-                    .map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.prenom} {a.nom} ({a.numeroInscription})
-                      </option>
-                    ))}
-                </select>
-              </label>
+              {role === 'ADHERENT' ? (
+                <p className="font-body text-body-md text-on-neutral-soft">La réservation sera associée à votre compte.</p>
+              ) : (
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md text-on-surface">Adhérent demandeur *</span>
+                  <select
+                    required
+                    value={selectedAdherentId}
+                    onChange={(e) => setSelectedAdherentId(e.target.value)}
+                    className="h-11 px-gutter-sm rounded-DEFAULT border border-outline-strong bg-surface"
+                  >
+                    <option value="">Choisir un adhérent</option>
+                    {adherents
+                      .filter((a) => a.statutAdherent === 'ACTIF')
+                      .map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.prenom} {a.nom} ({a.numeroInscription})
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
               <div className="flex justify-end gap-gutter-sm pt-gutter-sm border-t border-outline">
                 <button type="button" onClick={() => setReserveModalOpen(false)} className="px-gutter-md h-10 rounded-md border border-outline-strong font-label text-label-lg">
                   Annuler

@@ -212,6 +212,17 @@ export interface Parametre {
   dateModification: string
 }
 
+export interface ComptePersonnel {
+  id: number
+  identifiant: string
+  email: string | null
+  nom: string
+  prenom: string
+  role: 'ADMIN' | 'BIBLIOTHECAIRE'
+  deuxFacteursActifs: boolean
+  actif: boolean
+}
+
 export interface PortailAdherentData {
   adherent: Adherent
   mesEmprunts: AdherentEmpruntResume[]

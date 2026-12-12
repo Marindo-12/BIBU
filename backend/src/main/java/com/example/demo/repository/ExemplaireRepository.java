@@ -1,7 +1,9 @@
 package com.example.demo.repository;
 
 import com.example.demo.entity.Exemplaire;
+import com.example.demo.entity.StatutExemplaire;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -16,4 +18,10 @@ public interface ExemplaireRepository extends JpaRepository<Exemplaire, Integer>
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Exemplaire> findByCodeBarres(String codeBarres);
+
+    boolean existsByCodeBarres(String codeBarres);
+
+    long countByStatutExemplaire(StatutExemplaire statut);
+
+    long countByStatutExemplaireIn(List<StatutExemplaire> statuts);
 }
