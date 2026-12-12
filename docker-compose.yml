@@ -7,7 +7,7 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD:-biblio_dev}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_dev}
     ports:
-      - "3306:3306"
+      - "3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
 volumes:
