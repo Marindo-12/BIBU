@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Email;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -75,7 +76,7 @@ public class AdherentController {
             @NotBlank @Size(max = 20) String numeroInscription,
             @NotBlank @Size(max = 100) String identifiant,
             @NotBlank @Size(min = 12, max = 72) String motDePasse,
-            @Size(max = 100) String email,
+            @NotBlank @Email @Size(max = 254) String email,
             @Size(max = 20) String telephone,
             @Size(max = 255) String adresse
     ) {}
@@ -103,6 +104,10 @@ public class AdherentController {
         if (utilisateurRepository.findByIdentifiantIgnoreCaseOrEmailIgnoreCase(
                 request.identifiant(), request.identifiant()).isPresent()) {
             throw new IllegalArgumentException("Identifiant déjà utilisé");
+        }
+        if (utilisateurRepository.findByIdentifiantIgnoreCaseOrEmailIgnoreCase(
+                request.email(), request.email()).isPresent()) {
+            throw new IllegalArgumentException("Adresse e-mail déjà utilisée");
         }
 
         Adherent adherent = new Adherent();

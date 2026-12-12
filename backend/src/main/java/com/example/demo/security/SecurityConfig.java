@@ -18,6 +18,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
+import java.time.Clock;
 
 @Configuration
 @EnableWebSecurity
@@ -40,7 +41,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/verify-2fa").hasRole("PREAUTH")
-                        .requestMatchers("/api/2fa/setup").hasRole("PREAUTH")
+                        .requestMatchers(HttpMethod.POST, "/api/auth/resend-2fa").hasRole("PREAUTH")
                         .requestMatchers(HttpMethod.GET, "/api/2fa/status").hasAnyRole("ADMIN", "BIBLIOTHECAIRE", "ADHERENT")
                         .requestMatchers("/api/2fa/**").denyAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
@@ -100,5 +101,10 @@ public class SecurityConfig {
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();
+    }
+
+    @Bean
+    public Clock clock() {
+        return Clock.systemUTC();
     }
 }

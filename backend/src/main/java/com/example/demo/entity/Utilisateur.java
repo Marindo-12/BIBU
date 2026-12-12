@@ -17,6 +17,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -53,11 +54,17 @@ public class Utilisateur implements UserDetails {
     @JoinColumn(name = "id_adherent", unique = true)
     private Adherent adherent;
 
-    @Column(name = "secret_2fa")
-    private String secret2fa;
+    @Column(name = "code_2fa_hash", length = 64)
+    private String code2faHash;
 
-    @Column(name = "deux_facteurs_actifs", nullable = false)
-    private boolean deuxFacteursActifs;
+    @Column(name = "code_2fa_expire_le")
+    private LocalDateTime code2faExpireLe;
+
+    @Column(name = "code_2fa_envoye_le")
+    private LocalDateTime code2faEnvoyeLe;
+
+    @Column(name = "code_2fa_tentatives", nullable = false)
+    private int code2faTentatives;
 
     @Column(nullable = false)
     private boolean actif = true;

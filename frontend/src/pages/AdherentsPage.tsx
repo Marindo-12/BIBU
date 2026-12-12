@@ -332,8 +332,8 @@ export function AdherentsPage({ onRefreshShell }: AdherentsPageProps) {
               </label>
               <div className="grid grid-cols-2 gap-gutter-md">
                 <label className="flex flex-col gap-gutter-xs">
-                  <span className="font-label text-label-md">Email</span>
-                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong" />
+                  <span className="font-label text-label-md">Email *</span>
+                  <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong" />
                 </label>
                 <label className="flex flex-col gap-gutter-xs">
                   <span className="font-label text-label-md">Téléphone</span>

@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { CalendarDays, CheckCircle2, Eye, EyeOff, Lock, LogIn, Mail } from 'lucide-react'
-import { apiGetTwoFactorSetup, apiLogin, apiVerifyTwoFactor, type TwoFactorSetup } from '../api'
+import { apiLogin, apiResendTwoFactorCode, apiVerifyTwoFactor, clearAccessToken } from '../api'
 import type { SessionUser } from '../types'
 
 interface ConnexionPageProps {
@@ -8,27 +8,44 @@ interface ConnexionPageProps {
 }
 
 export function ConnexionPage({ onLogin }: ConnexionPageProps) {
-  const [email, setEmail] = useState('')
+  const [identifiant, setIdentifiant] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
-  const [phase, setPhase] = useState<'credentials' | 'setup' | 'verify'>('credentials')
-  const [setup, setSetup] = useState<TwoFactorSetup | null>(null)
+  const [phase, setPhase] = useState<'credentials' | 'verify'>('credentials')
+  const [destination, setDestination] = useState('')
+  const [resendCooldown, setResendCooldown] = useState(0)
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const timer = window.setTimeout(() => setResendCooldown((seconds) => seconds - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [resendCooldown])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setLoading(true)
     setError(null)
     try {
-      const response = await apiLogin(email, password)
-      if (response.configuration2faRequise) {
-        setSetup(await apiGetTwoFactorSetup())
-        setPhase('setup')
-      } else {
-        setPhase('verify')
-      }
+      const response = await apiLogin(identifiant, password)
+      setDestination(response.utilisateur.email ?? '')
+      setResendCooldown(30)
+      setPhase('verify')
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleResend() {
+    setLoading(true)
+    setError(null)
+    try {
+      await apiResendTwoFactorCode()
+      setResendCooldown(30)
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -102,7 +119,7 @@ export function ConnexionPage({ onLogin }: ConnexionPageProps) {
           <div className="flex flex-col gap-gutter-xs text-center">
             <h1 className="font-headline text-headline-lg text-primary">Connexion au portail</h1>
             <p className="font-body text-body-md text-on-neutral-soft text-pretty">
-              Identifiez-vous avec vos accès universitaires pour accéder directement à votre espace.
+              Identifiez-vous avec votre identifiant ou adresse e-mail et votre mot de passe.
             </p>
           </div>
 
@@ -118,8 +135,8 @@ export function ConnexionPage({ onLogin }: ConnexionPageProps) {
                     type="text"
                     autoComplete="username"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    value={identifiant}
+                    onChange={(e) => setIdentifiant(e.target.value)}
                     placeholder="Identifiant ou adresse email"
                     className="w-full h-11 pl-10 pr-gutter-md rounded-DEFAULT border border-outline-strong bg-surface text-on-surface font-body text-body-md focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
                   />
@@ -168,20 +185,8 @@ export function ConnexionPage({ onLogin }: ConnexionPageProps) {
           ) : (
             <form className="flex flex-col gap-gutter-md" onSubmit={handleVerify}>
               <div className="p-gutter-sm rounded-DEFAULT bg-info-soft text-on-info-soft font-body text-body-md">
-                {phase === 'setup'
-                  ? 'Scannez ce QR code avec votre application d’authentification, puis saisissez le code à 6 chiffres.'
-                  : 'Saisissez le code à 6 chiffres de votre application d’authentification.'}
+                Un code à 6 chiffres a été envoyé par e-mail à {destination || 'l’adresse associée à votre compte'}.
               </div>
-              {setup && phase === 'setup' && (
-                <div className="flex flex-col items-center gap-gutter-sm">
-                  <img
-                    src={`data:image/png;base64,${setup.qrCodeBase64}`}
-                    alt="QR code de configuration de la double authentification"
-                    className="w-48 h-48"
-                  />
-                  <p className="font-mono text-body-sm break-all text-center">{setup.secret}</p>
-                </div>
-              )}
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md text-on-surface">Code de vérification</span>
                 <input
@@ -211,10 +216,20 @@ export function ConnexionPage({ onLogin }: ConnexionPageProps) {
               </button>
               <button
                 type="button"
+                disabled={loading || resendCooldown > 0}
+                onClick={handleResend}
+                className="font-label text-label-sm text-primary underline disabled:opacity-60"
+              >
+                {resendCooldown > 0 ? `Renvoyer le code dans ${resendCooldown} s` : 'Renvoyer le code'}
+              </button>
+              <button
+                type="button"
                 onClick={() => {
+                  clearAccessToken()
                   setPhase('credentials')
-                  setSetup(null)
                   setCode('')
+                  setDestination('')
+                  setResendCooldown(0)
                   setError(null)
                 }}
                 className="font-label text-label-sm text-primary underline"

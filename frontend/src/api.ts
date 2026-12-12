@@ -20,12 +20,6 @@ export interface AuthResponse {
   }
 }
 
-export interface TwoFactorSetup {
-  secret: string
-  qrCodeBase64: string
-  qrCodeUrl: string
-}
-
 export function getAccessToken(): string | null {
   return localStorage.getItem(TOKEN_KEY)
 }
@@ -90,8 +84,8 @@ export async function apiLogin(identifiant: string, password: string): Promise<A
   return result
 }
 
-export async function apiGetTwoFactorSetup(): Promise<TwoFactorSetup> {
-  return request<TwoFactorSetup>('/api/2fa/setup')
+export async function apiResendTwoFactorCode(): Promise<void> {
+  await apiPost<{ message: string }>('/api/auth/resend-2fa')
 }
 
 export async function apiVerifyTwoFactor(code: string): Promise<SessionUser> {

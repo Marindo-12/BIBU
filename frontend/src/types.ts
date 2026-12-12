@@ -219,7 +219,7 @@ export interface ComptePersonnel {
   nom: string
   prenom: string
   role: 'ADMIN' | 'BIBLIOTHECAIRE'
-  deuxFacteursActifs: boolean
+  codeEmailActif: boolean
   actif: boolean
 }
 

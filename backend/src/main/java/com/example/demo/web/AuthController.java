@@ -2,8 +2,9 @@ package com.example.demo.web;
 
 import com.example.demo.entity.RoleUtilisateur;
 import com.example.demo.entity.Utilisateur;
+import com.example.demo.security.EmailCodeException;
+import com.example.demo.security.EmailOtpService;
 import com.example.demo.security.JwtUtil;
-import com.example.demo.security.TotpUtil;
 import com.example.demo.repository.UtilisateurRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -24,16 +25,16 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final JwtUtil jwtUtil;
     private final UtilisateurRepository utilisateurRepository;
-    private final TotpUtil totpUtil;
+    private final EmailOtpService emailOtpService;
 
     public AuthController(AuthenticationManager authenticationManager,
                           JwtUtil jwtUtil,
                           UtilisateurRepository utilisateurRepository,
-                          TotpUtil totpUtil) {
+                          EmailOtpService emailOtpService) {
         this.authenticationManager = authenticationManager;
         this.jwtUtil = jwtUtil;
         this.utilisateurRepository = utilisateurRepository;
-        this.totpUtil = totpUtil;
+        this.emailOtpService = emailOtpService;
     }
 
     public record LoginRequest(
@@ -69,15 +70,16 @@ public class AuthController {
                     new UsernamePasswordAuthenticationToken(request.identifiant(), request.password())
             );
             Utilisateur utilisateur = (Utilisateur) authentication.getPrincipal();
-            boolean configurationRequise = !utilisateur.isDeuxFacteursActifs()
-                    || utilisateur.getSecret2fa() == null;
+            emailOtpService.envoyerCode(utilisateur);
             return ResponseEntity.ok(new LoginResponse(
                     jwtUtil.generatePreAuthenticationToken(utilisateur.getIdentifiant()),
                     utilisateur.getRole(),
-                    configurationRequise,
-                    !configurationRequise,
+                    false,
+                    true,
                     toUserInfo(utilisateur)
             ));
+        } catch (EmailCodeException e) {
+            return ResponseEntity.status(e.getStatus()).body(Map.of("error", e.getMessage()));
         } catch (AuthenticationException e) {
             return ResponseEntity.status(401).body(Map.of("error", "Identifiant ou mot de passe invalide"));
         }
@@ -89,13 +91,10 @@ public class AuthController {
         if (authentication == null || !(authentication.getPrincipal() instanceof Utilisateur utilisateur)) {
             return ResponseEntity.status(401).build();
         }
-        if (utilisateur.getSecret2fa() == null
-                || !totpUtil.validateCode(utilisateur.getSecret2fa(), request.code())) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Code 2FA invalide"));
-        }
-        if (!utilisateur.isDeuxFacteursActifs()) {
-            utilisateur.setDeuxFacteursActifs(true);
-            utilisateurRepository.save(utilisateur);
+        try {
+            emailOtpService.verifierCode(utilisateur, request.code());
+        } catch (EmailCodeException e) {
+            return ResponseEntity.status(e.getStatus()).body(Map.of("error", e.getMessage()));
         }
         return ResponseEntity.ok(new LoginResponse(
                 jwtUtil.generateAuthenticationToken(utilisateur.getIdentifiant(), utilisateur.getRole()),
@@ -104,6 +103,19 @@ public class AuthController {
                 false,
                 toUserInfo(utilisateur)
         ));
+    }
+
+    @PostMapping("/resend-2fa")
+    public ResponseEntity<?> resendTwoFactor(Authentication authentication) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof Utilisateur utilisateur)) {
+            return ResponseEntity.status(401).build();
+        }
+        try {
+            emailOtpService.envoyerCode(utilisateur);
+            return ResponseEntity.ok(Map.of("message", "Un nouveau code a été envoyé par e-mail."));
+        } catch (EmailCodeException e) {
+            return ResponseEntity.status(e.getStatus()).body(Map.of("error", e.getMessage()));
+        }
     }
 
     @GetMapping("/me")

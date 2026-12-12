@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Email;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -140,7 +141,7 @@ public class AdminController {
             @NotBlank @Size(min = 12, max = 72) String motDePasse,
             @NotBlank @Size(max = 100) String nom,
             @NotBlank @Size(max = 100) String prenom,
-            @Size(max = 254) String email,
+            @NotBlank @Email @Size(max = 254) String email,
             @NotNull RoleUtilisateur role
     ) {}
 
@@ -151,7 +152,7 @@ public class AdminController {
             String nom,
             String prenom,
             RoleUtilisateur role,
-            boolean deuxFacteursActifs,
+            boolean codeEmailActif,
             boolean actif
     ) {}
 
@@ -162,7 +163,7 @@ public class AdminController {
                 .map(utilisateur -> new StaffAccountDTO(
                         utilisateur.getId(), utilisateur.getIdentifiant(), utilisateur.getEmail(),
                         utilisateur.getNom(), utilisateur.getPrenom(), utilisateur.getRole(),
-                        utilisateur.isDeuxFacteursActifs(), utilisateur.isActif()))
+                        true, utilisateur.isActif()))
                 .toList();
     }
 
@@ -173,9 +174,8 @@ public class AdminController {
                 request.identifiant(), request.identifiant()).isPresent()) {
             throw new IllegalArgumentException("Identifiant déjà utilisé");
         }
-        if (request.email() != null && !request.email().isBlank()
-                && utilisateurRepository.findByIdentifiantIgnoreCaseOrEmailIgnoreCase(
-                        request.email(), request.email()).isPresent()) {
+        if (utilisateurRepository.findByIdentifiantIgnoreCaseOrEmailIgnoreCase(
+                request.email(), request.email()).isPresent()) {
             throw new IllegalArgumentException("Adresse email déjà utilisée");
         }
         if (request.role() == RoleUtilisateur.ADHERENT) {
@@ -193,7 +193,7 @@ public class AdminController {
         Utilisateur saved = utilisateurRepository.save(utilisateur);
         return new StaffAccountDTO(
                 saved.getId(), saved.getIdentifiant(), saved.getEmail(), saved.getNom(),
-                saved.getPrenom(), saved.getRole(), saved.isDeuxFacteursActifs(), saved.isActif());
+                saved.getPrenom(), saved.getRole(), true, saved.isActif());
     }
 
     @GetMapping("/parametres")

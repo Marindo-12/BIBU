@@ -283,7 +283,7 @@ export function AdministrationPage() {
           <section className="bg-surface border border-outline rounded-md p-gutter-lg shadow-sm">
             <h2 className="font-headline text-headline-sm text-primary mb-gutter-md">Créer un compte de personnel</h2>
             <p className="font-body text-body-md text-on-neutral-soft mb-gutter-md">
-              La double authentification sera configurée à la première connexion.
+              Un code de vérification sera envoyé à cette adresse à chaque connexion.
             </p>
             {accountError && <p role="alert" className="mb-gutter-md text-danger">{accountError}</p>}
             <form className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md" onSubmit={handleCreateAccount}>
@@ -311,8 +311,8 @@ export function AdministrationPage() {
                 <input required value={newAccount.prenom} onChange={(e) => setNewAccount({ ...newAccount, prenom: e.target.value })} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline" />
               </label>
               <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm">Email</span>
-                <input type="email" value={newAccount.email} onChange={(e) => setNewAccount({ ...newAccount, email: e.target.value })} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline" />
+                <span className="font-label text-label-sm">Email *</span>
+                <input required type="email" value={newAccount.email} onChange={(e) => setNewAccount({ ...newAccount, email: e.target.value })} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline" />
               </label>
               <button type="submit" className="sm:col-span-2 lg:col-span-3 justify-self-start px-gutter-md h-10 rounded-md bg-primary text-on-primary font-label">
                 Créer le compte
@@ -331,7 +331,7 @@ export function AdministrationPage() {
                 {comptes.map((compte) => (
                   <li key={compte.id} className="px-gutter-lg py-gutter-md flex justify-between gap-gutter-md">
                     <span>{compte.prenom} {compte.nom} · {compte.identifiant}</span>
-                    <span className="text-on-neutral-soft">{compte.role} · 2FA {compte.deuxFacteursActifs ? 'activée' : 'à configurer'}</span>
+                    <span className="text-on-neutral-soft">{compte.role} · code 2FA e-mail requis</span>
                   </li>
                 ))}
               </ul>

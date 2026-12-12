@@ -37,11 +37,24 @@ public class AdminBootstrap implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        Utilisateur adminExistant = utilisateurRepository.findAll().stream()
+                .filter(utilisateur -> utilisateur.getRole() == RoleUtilisateur.ADMIN)
+                .filter(utilisateur -> utilisateur.getIdentifiant().equalsIgnoreCase(identifiant))
+                .findFirst()
+                .orElse(null);
+        if (adminExistant != null) {
+            if ((adminExistant.getEmail() == null || adminExistant.getEmail().isBlank()) && !email.isBlank()) {
+                adminExistant.setEmail(email);
+                utilisateurRepository.save(adminExistant);
+                log.info("Adresse e-mail ajoutée au compte administrateur configuré.");
+            }
+            return;
+        }
         if (utilisateurRepository.existsByRole(RoleUtilisateur.ADMIN)) {
             return;
         }
-        if (identifiant.isBlank() || motDePasse.isBlank()) {
-            log.warn("Aucun compte ADMIN configuré. Définissez BOOTSTRAP_ADMIN_IDENTIFIANT et BOOTSTRAP_ADMIN_MOT_DE_PASSE.");
+        if (identifiant.isBlank() || motDePasse.isBlank() || email.isBlank()) {
+            log.warn("Aucun compte ADMIN configuré. Définissez BOOTSTRAP_ADMIN_IDENTIFIANT, BOOTSTRAP_ADMIN_MOT_DE_PASSE et BOOTSTRAP_ADMIN_EMAIL.");
             return;
         }
         if (motDePasse.length() < 12) {
@@ -50,7 +63,7 @@ public class AdminBootstrap implements ApplicationRunner {
 
         Utilisateur admin = new Utilisateur();
         admin.setIdentifiant(identifiant);
-        admin.setEmail(email.isBlank() ? null : email);
+        admin.setEmail(email);
         admin.setNom(nom.isBlank() ? "Administrateur" : nom);
         admin.setPrenom(prenom.isBlank() ? "BIBU" : prenom);
         admin.setMotDePasseHash(passwordEncoder.encode(motDePasse));
