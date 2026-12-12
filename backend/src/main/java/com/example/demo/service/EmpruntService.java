@@ -1,0 +1,99 @@
+package com.example.demo.service;
+
+import com.example.demo.entity.*;
+import com.example.demo.repository.*;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(isolation = Isolation.READ_COMMITTED)
+public class EmpruntService {
+
+    private final AdherentRepository adherents;
+    private final ExemplaireRepository exemplaires;
+    private final EmpruntRepository emprunts;
+    private final ReservationRepository reservations;
+
+    public EmpruntResultat emprunter(Integer idAdherent, String codeBarres) {
+        LocalDateTime maintenant = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+
+        // Le verrou empêche deux emprunts simultanés de dépasser le quota
+        Adherent adherent = adherents.findForUpdate(idAdherent)
+                .orElseThrow(() -> introuvable("Adhérent introuvable"));
+        if (adherent.getStatutAdherent() != StatutAdherent.ACTIF) {
+            throw refus("Adhérent non actif");
+        }
+        CategorieProfil categorie = adherent.getCategorie();
+        long actifs = emprunts.countByAdherentIdAndStatutEmprunt(idAdherent, StatutEmprunt.EN_COURS);
+        if (actifs >= categorie.getQuotaEmprunt()) {
+            throw refus("Quota d'emprunts atteint");
+        }
+
+        Exemplaire exemplaire = exemplaires.findByCodeBarres(codeBarres)
+                .orElseThrow(() -> introuvable("Exemplaire introuvable"));
+        if (exemplaire.getEtat() == EtatExemplaire.DETERIORE) {
+            throw refus("Exemplaire détérioré");
+        }
+        if (exemplaire.getStatutExemplaire() == StatutExemplaire.RESERVE) {
+            Reservation reservation = reservations
+                    .findByExemplaireAttribueIdAndStatutReservation(exemplaire.getId(), StatutReservation.DISPONIBLE)
+                    .filter(r -> r.getAdherent().getId().equals(idAdherent))
+                    .filter(r -> r.getDateExpiration().isAfter(maintenant))
+                    .orElseThrow(() -> refus("Exemplaire réservé"));
+            reservation.setStatutReservation(StatutReservation.SATISFAITE);
+            reservation.setDateRetrait(maintenant);
+        } else if (exemplaire.getStatutExemplaire() != StatutExemplaire.DISPONIBLE) {
+            throw refus("Exemplaire non disponible");
+        }
+
+        Emprunt emprunt = new Emprunt();
+        emprunt.setAdherent(adherent);
+        emprunt.setExemplaire(exemplaire);
+        emprunt.setDateEmprunt(maintenant);
+        emprunt.setDateRetourPrevue(maintenant.plusDays(categorie.getDureeEmpruntJours()));
+        exemplaire.setStatutExemplaire(StatutExemplaire.EMPRUNTE);
+        return EmpruntResultat.de(emprunts.save(emprunt));
+    }
+
+    public EmpruntResultat retourner(Integer idEmprunt) {
+        LocalDateTime maintenant = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        Emprunt emprunt = emprunts.findForUpdate(idEmprunt)
+                .orElseThrow(() -> introuvable("Emprunt introuvable"));
+        if (emprunt.getStatutEmprunt() != StatutEmprunt.EN_COURS) {
+            throw refus("Cet emprunt n'est pas en cours");
+        }
+        emprunt.setStatutEmprunt(StatutEmprunt.RETOURNE);
+        emprunt.setDateRetourEffective(maintenant);
+
+        Exemplaire exemplaire = exemplaires.findForUpdate(emprunt.getExemplaire().getId()).orElseThrow();
+        exemplaire.setStatutExemplaire(StatutExemplaire.DISPONIBLE);
+
+        // FIFO : l'exemplaire rendu revient à la plus ancienne réservation
+        if (exemplaire.getEtat() != EtatExemplaire.DETERIORE) {
+            reservations.findFirstByOuvrageIdAndStatutReservationOrderByDateReservationAscIdAsc(
+                            exemplaire.getOuvrage().getId(), StatutReservation.EN_ATTENTE)
+                    .ifPresent(r -> {
+                        r.setStatutReservation(StatutReservation.DISPONIBLE);
+                        r.setExemplaireAttribue(exemplaire);
+                        r.setDateMiseDisposition(maintenant);
+                        r.setDateExpiration(maintenant.plusHours(48));
+                        exemplaire.setStatutExemplaire(StatutExemplaire.RESERVE);
+                    });
+        }
+        return EmpruntResultat.de(emprunt);
+    }
+
+    private static RegleMetierException introuvable(String message) {
+        return new RegleMetierException(HttpStatus.NOT_FOUND, message);
+    }
+
+    private static RegleMetierException refus(String message) {
+        return new RegleMetierException(HttpStatus.CONFLICT, message);
+    }
+}
