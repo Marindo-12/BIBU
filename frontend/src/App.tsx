@@ -1,122 +1,84 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useCallback, useEffect, useState, type SyntheticEvent } from 'react'
+import { api, type Adherent, type Emprunt, type Ouvrage } from './api'
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [ouvrages, setOuvrages] = useState<Ouvrage[]>([])
+  const [adherents, setAdherents] = useState<Adherent[]>([])
+  const [idAdherent, setIdAdherent] = useState('')
+  const [codeBarres, setCodeBarres] = useState('')
+  const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null)
+  const [envoi, setEnvoi] = useState(false)
+
+  const charger = useCallback(() => {
+    Promise.all([api<Ouvrage[]>('/api/ouvrages'), api<Adherent[]>('/api/adherents')])
+      .then(([o, a]) => { setOuvrages(o); setAdherents(a) })
+      .catch((e: Error) => setMessage({ ok: false, texte: `Chargement impossible : ${e.message}` }))
+  }, [])
+
+  useEffect(charger, [charger])
+
+  async function emprunter(event: SyntheticEvent) {
+    event.preventDefault()
+    setEnvoi(true)
+    try {
+      const e = await api<Emprunt>('/api/emprunts', { idAdherent: Number(idAdherent), codeBarres })
+      const date = new Date(e.dateRetourPrevue).toLocaleDateString('fr-FR')
+      setMessage({ ok: true, texte: `Emprunt enregistré. Retour prévu le ${date}.` })
+      setCodeBarres('')
+      charger()
+    } catch (erreur) {
+      setMessage({ ok: false, texte: (erreur as Error).message })
+    } finally {
+      setEnvoi(false)
+    }
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
+    <main>
+      <h1>Bibliothèque universitaire</h1>
+      <div className="colonnes">
+        <section>
+          <h2>Catalogue</h2>
+          {ouvrages.length === 0 && <p>Aucun ouvrage à afficher.</p>}
           <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
+            {ouvrages.map((o) => (
+              <li key={o.id}>
+                <h3>{o.titre}</h3>
+                <div className="dos" aria-hidden="true">
+                  {Array.from({ length: o.total }, (_, i) => (
+                    <span key={i} className={i < o.codesDisponibles.length ? 'libre' : ''} />
+                  ))}
+                </div>
+                <p>{o.codesDisponibles.length} disponible(s) sur {o.total}</p>
+                {o.codesDisponibles.map((code) => (
+                  <button key={code} type="button" className="code" onClick={() => setCodeBarres(code)}>
+                    Choisir {code}
+                  </button>
+                ))}
+              </li>
+            ))}
           </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+        <form onSubmit={emprunter}>
+          <h2>Nouvel emprunt</h2>
+          <label>
+            Adhérent
+            <select required value={idAdherent} onChange={(e) => setIdAdherent(e.target.value)}>
+              <option value="">Choisir un adhérent</option>
+              {adherents.map((a) => (
+                <option key={a.id} value={a.id}>{a.nom} {a.prenom} ({a.numero})</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Code-barres
+            <input required value={codeBarres} onChange={(e) => setCodeBarres(e.target.value)} />
+          </label>
+          <button disabled={envoi}>Enregistrer l’emprunt</button>
+          {message && <p role="status" className={message.ok ? 'succes' : 'erreur'}>{message.texte}</p>}
+        </form>
+      </div>
+    </main>
   )
 }
-
-export default App
