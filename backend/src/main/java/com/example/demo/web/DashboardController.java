@@ -191,7 +191,7 @@ public class DashboardController {
 
         // Série sur 7 jours
         List<SerieSemaine> serieSemaine = jdbc.sql("""
-                SELECT jour, COALESCE(emprunts, 0) AS emprunts, COALESCE(retours, 0) AS retours FROM (
+                SELECT d.jour, COALESCE(e.emprunts, 0) AS emprunts, COALESCE(r.retours, 0) AS retours FROM (
                     SELECT DATE_SUB(CURDATE(), INTERVAL (6 - seq) DAY) AS jour
                     FROM (
                         SELECT 0 AS seq UNION SELECT 1 UNION SELECT 2 UNION SELECT 3
