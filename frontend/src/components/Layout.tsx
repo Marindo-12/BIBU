@@ -1,5 +1,6 @@
 
 import { useState, type ReactNode } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import {
   ArrowLeftRight,
   Bell,
@@ -24,8 +25,6 @@ import type { PageId, SessionUser } from '../types'
 
 interface LayoutProps {
   title: string
-  activePage: PageId
-  onNavigate: (page: PageId) => void
   onLogout: () => void
   user: SessionUser
   reservationsCount: number
@@ -38,10 +37,23 @@ interface LayoutProps {
   children: ReactNode
 }
 
+const PATH_TO_PAGE: Record<string, PageId> = {
+  '/tableau-de-bord': 'tableau-de-bord',
+  '/catalogue': 'catalogue',
+  '/detail-ouvrage': 'detail-ouvrage',
+  '/exemplaires': 'exemplaires',
+  '/auteurs': 'auteurs',
+  '/emprunts-retours': 'emprunts-retours',
+  '/reservations': 'reservations',
+  '/adherents': 'adherents',
+  '/statistiques': 'statistiques',
+  '/administration': 'administration',
+  '/portail-adherent': 'portail-adherent',
+  '/connexion': 'connexion',
+}
+
 export function Layout({
   title,
-  activePage,
-  onNavigate,
   onLogout,
   user,
   reservationsCount,
@@ -57,13 +69,31 @@ export function Layout({
   const [collapsed, setCollapsed] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
 
+  const navigate = useNavigate()
+  const location = useLocation()
+  const activePage = (PATH_TO_PAGE[location.pathname] || 'tableau-de-bord') as PageId
+
   const isStaff = user.role !== 'ADHERENT'
   const isAdmin = user.role === 'ADMIN'
 
   const sidebarWidth = collapsed ? 'w-[76px]' : 'w-[260px]'
 
-  const navigate = (page: PageId) => {
-    onNavigate(page)
+  const handleNavigate = (page: PageId) => {
+    const pathMap: Record<PageId, string> = {
+      'tableau-de-bord': '/tableau-de-bord',
+      catalogue: '/catalogue',
+      'detail-ouvrage': '/detail-ouvrage',
+      exemplaires: '/exemplaires',
+      auteurs: '/auteurs',
+      'emprunts-retours': '/emprunts-retours',
+      reservations: '/reservations',
+      adherents: '/adherents',
+      statistiques: '/statistiques',
+      administration: '/administration',
+      'portail-adherent': '/portail-adherent',
+      connexion: '/connexion',
+    }
+    navigate(pathMap[page])
     setMobileOpen(false)
     setNotifOpen(false)
   }
@@ -85,7 +115,7 @@ export function Layout({
         key={label}
         type="button"
         title={compact ? label : undefined}
-        onClick={() => navigate(page)}
+        onClick={() => handleNavigate(page)}
         aria-current={active ? 'page' : undefined}
         className={`
           group relative flex items-center w-full h-[44px]
@@ -169,7 +199,7 @@ export function Layout({
       `}>
         <button
           type="button"
-          onClick={() => navigate('tableau-de-bord')}
+          onClick={() => handleNavigate('tableau-de-bord')}
           className="flex items-center gap-3 min-w-0 group"
         >
           <div className="
@@ -534,7 +564,7 @@ export function Layout({
                         <div className="flex flex-col gap-2">
                           <button
                             type="button"
-                            onClick={() => navigate('emprunts-retours')}
+                            onClick={() => handleNavigate('emprunts-retours')}
                             className="
                               flex items-start gap-3 text-left
                               p-3 rounded-xl bg-danger-soft
@@ -556,7 +586,7 @@ export function Layout({
 
                           <button
                             type="button"
-                            onClick={() => navigate('reservations')}
+                            onClick={() => handleNavigate('reservations')}
                             className="
                               flex items-start gap-3 text-left
                               p-3 rounded-xl bg-accent-soft

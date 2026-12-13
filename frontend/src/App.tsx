@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, createContext, useContext, type ReactNode } from 'react'
+import { Routes, Route, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ConnexionPage } from './pages/ConnexionPage'
 import { TableauDeBordPage } from './pages/TableauDeBordPage'
@@ -15,145 +16,47 @@ import { EspaceAdherentPage } from './pages/EspaceAdherentPage'
 import { apiGet, apiGetCurrentUser, apiLogout, clearAccessToken } from './api'
 import type { PageId, SessionUser, DashboardData } from './types'
 
-const PERMITTED_PAGES: Record<SessionUser['role'], PageId[]> = {
-  ADMIN: ['tableau-de-bord', 'catalogue', 'detail-ouvrage', 'exemplaires', 'auteurs', 'emprunts-retours', 'reservations', 'adherents', 'statistiques', 'administration'],
-  BIBLIOTHECAIRE: ['tableau-de-bord', 'catalogue', 'detail-ouvrage', 'exemplaires', 'auteurs', 'emprunts-retours', 'reservations', 'adherents', 'statistiques'],
-  ADHERENT: ['catalogue', 'detail-ouvrage', 'auteurs', 'portail-adherent'],
+const PAGE_PATHS: Record<PageId, string> = {
+  'tableau-de-bord': '/tableau-de-bord',
+  catalogue: '/catalogue',
+  'detail-ouvrage': '/detail-ouvrage',
+  exemplaires: '/exemplaires',
+  auteurs: '/auteurs',
+  'emprunts-retours': '/emprunts-retours',
+  reservations: '/reservations',
+  adherents: '/adherents',
+  statistiques: '/statistiques',
+  administration: '/administration',
+  'portail-adherent': '/portail-adherent',
+  connexion: '/connexion',
 }
 
-export default function App() {
-  const [user, setUser] = useState<SessionUser | null>(null)
-  const [authLoading, setAuthLoading] = useState(true)
-  const [currentPage, setCurrentPage] = useState<PageId>('tableau-de-bord')
-  const [detailOuvrageId, setDetailOuvrageId] = useState<number | null>(null)
-  const [globalSearch, setGlobalSearch] = useState('')
-  const [reservationsCount, setReservationsCount] = useState(0)
-  const [overdueCount, setOverdueCount] = useState(0)
+interface ShellContextValue {
+  user: SessionUser | null
+  title: string
+  reservationsCount: number
+  overdueCount: number
+  globalSearch: string
+  setGlobalSearch: (value: string) => void
+  onGlobalSearchSubmit: () => void
+  loadDashboard: () => Promise<void>
+  handleLogout: () => void
+  handleNavigate: (page: PageId) => void
+  handleOpenOuvrage: (id: number) => void
+  handleBackFromDetail: () => void
+  handleBorrowCopy: () => void
+  handleNavigateExemplaires: () => void
+  handleNavigateReservations: () => void
+  handleVoirOuvrages: (auteurNomComplet: string) => void
+  handleLogin: (u: SessionUser) => void
+}
 
-  useEffect(() => {
-    if (!localStorage.getItem('bibu_token')) {
-      setAuthLoading(false)
-      return
-    }
-    apiGetCurrentUser()
-      .then(setUser)
-      .catch((error: Error) => {
-        clearAccessToken()
-        console.error('Impossible de restaurer la session :', error)
-      })
-      .finally(() => setAuthLoading(false))
-  }, [])
+const ShellContext = createContext<ShellContextValue | null>(null)
 
-  const loadDashboard = useCallback(async () => {
-    try {
-      const data = await apiGet<DashboardData>('/api/dashboard')
-      setReservationsCount(data.kpis.reservationsActives)
-      setOverdueCount(data.kpis.empruntsEnRetard)
-    } catch (error) {
-      console.error('Impossible de charger les indicateurs du tableau de bord :', error)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (user && user.role !== 'ADHERENT') loadDashboard()
-  }, [loadDashboard, user])
-
-  const handleLogin = (u: SessionUser) => {
-    setUser(u)
-    if (u.role === 'ADHERENT') {
-      setCurrentPage('portail-adherent')
-    } else {
-      setCurrentPage('tableau-de-bord')
-    }
-  }
-
-  const handleLogout = useCallback(() => {
-    setUser(null)
-    setCurrentPage('tableau-de-bord')
-    apiLogout().catch((error: Error) => console.error('Erreur lors de la déconnexion :', error))
-  }, [])
-
-  const handleNavigate = useCallback((page: PageId, ouvrageId?: number) => {
-    if (page === 'connexion') {
-      handleLogout()
-      return
-    }
-    if (!user || !PERMITTED_PAGES[user.role].includes(page)) return
-    if (ouvrageId) setDetailOuvrageId(ouvrageId)
-    setCurrentPage(page)
-  }, [user, handleLogout])
-
-  const handleRefreshShell = useCallback(() => {
-    loadDashboard()
-  }, [loadDashboard])
-
-  const handleOpenOuvrage = useCallback((id: number) => {
-    setDetailOuvrageId(id)
-    setCurrentPage('detail-ouvrage')
-  }, [])
-
-  const handleBackFromDetail = useCallback(() => {
-    setDetailOuvrageId(null)
-    setCurrentPage('catalogue')
-  }, [])
-
-  const handleBorrowCopy = useCallback(() => {
-    setCurrentPage('emprunts-retours')
-  }, [])
-
-  const handleNavigateExemplaires = useCallback(() => {
-    setCurrentPage('exemplaires')
-  }, [])
-
-  const handleNavigateReservations = useCallback(() => {
-    setCurrentPage('reservations')
-  }, [])
-
-  const handleVoirOuvrages = useCallback((auteurNomComplet: string) => {
-    setGlobalSearch(auteurNomComplet)
-    setCurrentPage('catalogue')
-  }, [])
-
-  if (authLoading) {
-    return <div className="min-h-screen flex items-center justify-center">Vérification de la session…</div>
-  }
-
-  if (!user) {
-    return <ConnexionPage onLogin={handleLogin} />
-  }
-
-  const homePage: PageId = user.role === 'ADHERENT' ? 'portail-adherent' : 'tableau-de-bord'
-  const effectivePage = PERMITTED_PAGES[user.role].includes(currentPage) ? currentPage : homePage
-
-  const title = getPageTitle(effectivePage)
-
-  return (
-    <Layout
-      title={title}
-      activePage={effectivePage}
-      onNavigate={handleNavigate}
-      user={user}
-      onLogout={handleLogout}
-      reservationsCount={reservationsCount}
-      overdueCount={overdueCount}
-      globalSearch={globalSearch}
-      onGlobalSearchChange={setGlobalSearch}
-      onGlobalSearchSubmit={() => {}}
-    >
-      {renderPage(effectivePage, {
-        onNavigate: handleNavigate,
-        onRefreshShell: handleRefreshShell,
-        onOpenOuvrage: handleOpenOuvrage,
-        onBackFromDetail: handleBackFromDetail,
-        onBorrowCopy: handleBorrowCopy,
-        onNavigateExemplaires: handleNavigateExemplaires,
-        onNavigateReservations: handleNavigateReservations,
-        onVoirOuvrages: handleVoirOuvrages,
-        detailOuvrageId,
-        role: user.role,
-      })}
-    </Layout>
-  )
+function useShell() {
+  const ctx = useContext(ShellContext)
+  if (!ctx) throw new Error('useShell must be used within ShellProvider')
+  return ctx
 }
 
 function getPageTitle(page: PageId): string {
@@ -174,71 +77,267 @@ function getPageTitle(page: PageId): string {
   return titles[page] || 'Bibliothèque'
 }
 
-interface PageRenderProps {
-  onNavigate: (page: PageId, ouvrageId?: number) => void
-  onRefreshShell: () => void
-  onOpenOuvrage: (id: number) => void
-  onBackFromDetail: () => void
-  onBorrowCopy: (codeBarres: string) => void
-  onNavigateExemplaires: () => void
-  onNavigateReservations: () => void
-  onVoirOuvrages: (auteurNomComplet: string) => void
-  detailOuvrageId: number | null
-  role: SessionUser['role']
+function ProtectedRoute({ children, allowedRoles }: { children: ReactNode; allowedRoles: SessionUser['role'][] }) {
+  const { user } = useShell()
+  const location = useLocation()
+
+  if (!user) {
+    return <Navigate to="/connexion" state={{ from: location }} replace />
+  }
+
+  if (!allowedRoles.includes(user.role)) {
+    const homePage = user.role === 'ADHERENT' ? '/portail-adherent' : '/tableau-de-bord'
+    return <Navigate to={homePage} replace />
+  }
+
+  return <>{children}</>
 }
 
-function renderPage(page: PageId, props: PageRenderProps) {
-  const {
-    onNavigate,
-    onRefreshShell,
-    onOpenOuvrage,
-    onBackFromDetail,
-    onBorrowCopy,
-    onNavigateExemplaires,
-    onNavigateReservations,
-    onVoirOuvrages,
-    detailOuvrageId,
-    role,
-  } = props
+function StaffLayout() {
+  const { user, title, reservationsCount, overdueCount, globalSearch, setGlobalSearch, onGlobalSearchSubmit, handleLogout } = useShell()
 
-  switch (page) {
-    case 'tableau-de-bord':
-      return (
-        <TableauDeBordPage
-          onNavigate={onNavigate}
-        />
-      )
-    case 'catalogue':
-      return <CataloguePage role={role} onOpenOuvrage={onOpenOuvrage} />
-    case 'detail-ouvrage':
-      return (
-        <DetailOuvragePage
-          ouvrageId={detailOuvrageId || 0}
-          onBack={onBackFromDetail}
-          onBorrowCopy={onBorrowCopy}
-          onNavigateExemplaires={onNavigateExemplaires}
-          onNavigateReservations={onNavigateReservations}
-          onRefreshShell={onRefreshShell}
-          role={role}
-        />
-      )
-    case 'exemplaires':
-      return <ExemplairesPage />
-    case 'auteurs':
-      return <AuteursPage role={role} onVoirOuvrages={onVoirOuvrages} />
-    case 'emprunts-retours':
-      return <EmpruntsRetoursPage onRefreshShell={onRefreshShell} />
-    case 'reservations':
-      return <ReservationsPage onRefreshShell={onRefreshShell} />
-    case 'adherents':
-      return <AdherentsPage onRefreshShell={onRefreshShell} />
-    case 'statistiques':
-      return <StatistiquesPage />
-    case 'administration':
-      return <AdministrationPage />
-    case 'portail-adherent':
-      return <EspaceAdherentPage />
-    default:
-      return <div>Page non trouvée</div>
+  return (
+    <Layout
+      title={title}
+      user={user!}
+      onLogout={handleLogout}
+      reservationsCount={reservationsCount}
+      overdueCount={overdueCount}
+      globalSearch={globalSearch}
+      onGlobalSearchChange={setGlobalSearch}
+      onGlobalSearchSubmit={onGlobalSearchSubmit}
+    >
+      <Outlet />
+    </Layout>
+  )
+}
+
+function AdherentLayout() {
+  const { user, title, handleLogout } = useShell()
+
+  return (
+    <Layout
+      title={title}
+      user={user!}
+      onLogout={handleLogout}
+      reservationsCount={0}
+      overdueCount={0}
+      globalSearch=""
+      onGlobalSearchChange={() => {}}
+      onGlobalSearchSubmit={() => {}}
+    >
+      <Outlet />
+    </Layout>
+  )
+}
+
+function ShellProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<SessionUser | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [reservationsCount, setReservationsCount] = useState(0)
+  const [overdueCount, setOverdueCount] = useState(0)
+  const [globalSearch, setGlobalSearch] = useState('')
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  const loadDashboard = useCallback(async () => {
+    try {
+      const data = await apiGet<DashboardData>('/api/dashboard')
+      setReservationsCount(data.kpis.reservationsActives)
+      setOverdueCount(data.kpis.empruntsEnRetard)
+    } catch (error) {
+      console.error('Impossible de charger les indicateurs du tableau de bord :', error)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!localStorage.getItem('bibu_token')) {
+      setAuthLoading(false)
+      return
+    }
+    apiGetCurrentUser()
+      .then(setUser)
+      .catch((error: Error) => {
+        clearAccessToken()
+        console.error('Impossible de restaurer la session :', error)
+      })
+      .finally(() => setAuthLoading(false))
+  }, [])
+
+  useEffect(() => {
+    if (user && user.role !== 'ADHERENT') loadDashboard()
+  }, [loadDashboard, user])
+
+  const handleLogin = useCallback((u: SessionUser) => {
+    setUser(u)
+    const from = (location.state as { from?: Location })?.from?.pathname
+    if (u.role === 'ADHERENT') {
+      navigate(from || '/portail-adherent', { replace: true })
+    } else {
+      navigate(from || '/tableau-de-bord', { replace: true })
+    }
+  }, [location, navigate])
+
+  const handleLogout = useCallback(() => {
+    setUser(null)
+    navigate('/connexion', { replace: true })
+    apiLogout().catch((error: Error) => console.error('Erreur lors de la déconnexion :', error))
+  }, [navigate])
+
+  const handleNavigate = useCallback((page: PageId) => {
+    navigate(PAGE_PATHS[page])
+  }, [navigate])
+
+  const handleOpenOuvrage = useCallback((id: number) => {
+    navigate(`/detail-ouvrage/${id}`)
+  }, [navigate])
+
+  const handleBackFromDetail = useCallback(() => {
+    navigate('/catalogue')
+  }, [navigate])
+
+  const handleBorrowCopy = useCallback(() => {
+    navigate('/emprunts-retours')
+  }, [navigate])
+
+  const handleNavigateExemplaires = useCallback(() => {
+    navigate('/exemplaires')
+  }, [navigate])
+
+  const handleNavigateReservations = useCallback(() => {
+    navigate('/reservations')
+  }, [navigate])
+
+  const handleVoirOuvrages = useCallback((auteurNomComplet: string) => {
+    setGlobalSearch(auteurNomComplet)
+    navigate('/catalogue')
+  }, [navigate, setGlobalSearch])
+
+  const onGlobalSearchSubmit = useCallback(() => {
+    navigate('/catalogue')
+  }, [navigate])
+
+  if (authLoading) {
+    return <div className="min-h-screen flex items-center justify-center">Vérification de la session…</div>
   }
+
+  const title = user ? getPageTitle((location.pathname.slice(1) || 'tableau-de-bord') as PageId) : 'Connexion'
+
+  const contextValue: ShellContextValue = {
+    user,
+    title,
+    reservationsCount,
+    overdueCount,
+    globalSearch,
+    setGlobalSearch,
+    onGlobalSearchSubmit,
+    loadDashboard,
+    handleLogout,
+    handleNavigate,
+    handleOpenOuvrage,
+    handleBackFromDetail,
+    handleBorrowCopy,
+    handleNavigateExemplaires,
+    handleNavigateReservations,
+    handleVoirOuvrages,
+    handleLogin,
+  }
+
+  return (
+    <ShellContext.Provider value={contextValue}>
+      {children}
+    </ShellContext.Provider>
+  )
+}
+
+function PublicRoutes() {
+  const { handleLogin } = useShell()
+
+  return (
+    <Routes>
+      <Route path="/connexion" element={<ConnexionPage onLogin={handleLogin} />} />
+      <Route path="*" element={<Navigate to="/connexion" replace />} />
+    </Routes>
+  )
+}
+
+function StaffRoutes() {
+  const { user, handleNavigate, handleOpenOuvrage, handleVoirOuvrages, loadDashboard } = useShell()
+
+  return (
+    <ProtectedRoute allowedRoles={['ADMIN', 'BIBLIOTHECAIRE']}>
+      <Routes>
+        <Route element={<StaffLayout />}>
+          <Route path="/tableau-de-bord" element={<TableauDeBordPage onNavigate={handleNavigate} />} />
+          <Route path="/catalogue" element={<CataloguePage role={user!.role} onOpenOuvrage={handleOpenOuvrage} />} />
+          <Route path="/detail-ouvrage/:id" element={<DetailOuvragePageRoute />} />
+          <Route path="/exemplaires" element={<ExemplairesPage />} />
+          <Route path="/auteurs" element={<AuteursPage role={user!.role} onVoirOuvrages={handleVoirOuvrages} />} />
+          <Route path="/emprunts-retours" element={<EmpruntsRetoursPage onRefreshShell={loadDashboard} />} />
+          <Route path="/reservations" element={<ReservationsPage onRefreshShell={loadDashboard} />} />
+          <Route path="/adherents" element={<AdherentsPage onRefreshShell={loadDashboard} />} />
+          <Route path="/statistiques" element={<StatistiquesPage />} />
+          <Route path="/administration" element={<AdministrationPage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/tableau-de-bord" replace />} />
+      </Routes>
+    </ProtectedRoute>
+  )
+}
+
+function AdherentRoutes() {
+  const { user, handleOpenOuvrage, handleVoirOuvrages } = useShell()
+
+  return (
+    <ProtectedRoute allowedRoles={['ADHERENT']}>
+      <Routes>
+        <Route element={<AdherentLayout />}>
+          <Route path="/catalogue" element={<CataloguePage role={user!.role} onOpenOuvrage={handleOpenOuvrage} />} />
+          <Route path="/detail-ouvrage/:id" element={<DetailOuvragePageRoute />} />
+          <Route path="/auteurs" element={<AuteursPage role={user!.role} onVoirOuvrages={handleVoirOuvrages} />} />
+          <Route path="/portail-adherent" element={<EspaceAdherentPage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/portail-adherent" replace />} />
+      </Routes>
+    </ProtectedRoute>
+  )
+}
+
+function DetailOuvragePageRoute() {
+  const { id } = useParams<{ id: string }>()
+  const { handleBackFromDetail, handleBorrowCopy, handleNavigateExemplaires, handleNavigateReservations, loadDashboard, user } = useShell()
+
+  return (
+    <DetailOuvragePage
+      ouvrageId={parseInt(id || '0', 10)}
+      onBack={handleBackFromDetail}
+      onBorrowCopy={handleBorrowCopy}
+      onNavigateExemplaires={handleNavigateExemplaires}
+      onNavigateReservations={handleNavigateReservations}
+      onRefreshShell={loadDashboard}
+      role={user!.role}
+    />
+  )
+}
+
+function RoutesWrapper() {
+  const { user } = useShell()
+
+  if (!user) {
+    return <PublicRoutes />
+  }
+
+  if (user.role === 'ADHERENT') {
+    return <AdherentRoutes />
+  }
+
+  return <StaffRoutes />
+}
+
+export default function App() {
+  return (
+    <ShellProvider>
+      <RoutesWrapper />
+    </ShellProvider>
+  )
 }
