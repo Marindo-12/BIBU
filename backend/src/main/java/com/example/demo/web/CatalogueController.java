@@ -8,6 +8,10 @@ import com.example.demo.entity.RoleAuteur;
 import com.example.demo.repository.AuteurRepository;
 import com.example.demo.repository.EcrireRepository;
 import com.example.demo.repository.OuvrageRepository;
+import com.example.demo.service.ImportOuvrageService;
+import com.example.demo.service.ImportOuvrageService.ImportOuvragesRequest;
+import com.example.demo.service.ImportOuvrageService.RapportImportation;
+import com.example.demo.service.RegleMetierException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -29,6 +33,7 @@ public class CatalogueController {
     private final OuvrageRepository ouvrageRepository;
     private final AuteurRepository auteurRepository;
     private final EcrireRepository ecrireRepository;
+    private final ImportOuvrageService importOuvrageService;
 
     public record AuteurLink(Integer idAuteur, String nomComplet, int ordre, String role) {}
 
@@ -103,6 +108,20 @@ public class CatalogueController {
             String domaine,
             String classification
     ) {}
+
+    @PostMapping("/import")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RapportImportation importer(@RequestBody ImportOuvragesRequest request) {
+        try {
+            return importOuvrageService.importer(request);
+        } catch (org.springframework.dao.DataIntegrityViolationException exception) {
+            throw new RegleMetierException(
+                    HttpStatus.CONFLICT,
+                    "Import annulé : une donnée unique ou une relation a changé pendant l'importation. "
+                            + "Vérifiez les ISBN et codes-barres puis réessayez."
+            );
+        }
+    }
 
     @GetMapping
     public List<OuvrageDTO> lister() {
@@ -229,6 +248,32 @@ public class CatalogueController {
                 request.domaine(), request.classification());
         ouvrageRepository.save(ouvrage);
         return lister().stream().filter(item -> item.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void supprimer(@PathVariable Integer id) {
+        Ouvrage ouvrage = ouvrageRepository.findById(id)
+                .orElseThrow(() -> new RegleMetierException(HttpStatus.NOT_FOUND, "Ouvrage introuvable."));
+
+        long exemplaires = jdbc.sql("SELECT COUNT(*) FROM exemplaire WHERE id_ouvrage = ?")
+                .param(id)
+                .query(Long.class)
+                .single();
+        long reservations = jdbc.sql("SELECT COUNT(*) FROM reserver WHERE id_ouvrage = ?")
+                .param(id)
+                .query(Long.class)
+                .single();
+        if (exemplaires > 0 || reservations > 0) {
+            throw new RegleMetierException(
+                    HttpStatus.CONFLICT,
+                    "Cet ouvrage ne peut pas être supprimé car il possède des exemplaires ou des réservations."
+            );
+        }
+
+        jdbc.sql("DELETE FROM ecrire WHERE id_ouvrage = ?").param(id).update();
+        ouvrageRepository.delete(ouvrage);
     }
 
     private List<AuteurLink> auteursPour(Integer ouvrageId) {

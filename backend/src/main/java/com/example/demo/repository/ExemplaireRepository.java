@@ -21,6 +21,9 @@ public interface ExemplaireRepository extends JpaRepository<Exemplaire, Integer>
 
     boolean existsByCodeBarres(String codeBarres);
 
+    @Query("select e.codeBarres from Exemplaire e")
+    List<String> findAllCodesBarres();
+
     long countByStatutExemplaire(StatutExemplaire statut);
 
     long countByStatutExemplaireIn(List<StatutExemplaire> statuts);

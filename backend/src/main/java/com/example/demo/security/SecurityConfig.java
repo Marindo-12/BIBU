@@ -74,6 +74,8 @@ public class SecurityConfig {
                             .hasAnyRole("ADMIN", "BIBLIOTHECAIRE")
                         .requestMatchers(HttpMethod.PATCH, "/api/ouvrages/**", "/api/exemplaires/**")
                             .hasAnyRole("ADMIN", "BIBLIOTHECAIRE")
+                        .requestMatchers(HttpMethod.DELETE, "/api/ouvrages/**")
+                            .hasAnyRole("ADMIN", "BIBLIOTHECAIRE")
                         .anyRequest().hasAnyRole("ADMIN", "BIBLIOTHECAIRE", "ADHERENT")
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
