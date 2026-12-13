@@ -29,6 +29,9 @@ public class EmpruntService {
         if (adherent.getStatutAdherent() != StatutAdherent.ACTIF) {
             throw refus("Adhérent non actif");
         }
+        if (emprunts.countEnRetardByAdherent(idAdherent, StatutEmprunt.EN_COURS, maintenant) > 0) {
+            throw refus("Emprunt en retard : le compte est bloqué jusqu'au retour des ouvrages concernés");
+        }
         CategorieProfil categorie = adherent.getCategorie();
         long actifs = emprunts.countByAdherentIdAndStatutEmprunt(idAdherent, StatutEmprunt.EN_COURS);
         if (actifs >= categorie.getQuotaEmprunt()) {

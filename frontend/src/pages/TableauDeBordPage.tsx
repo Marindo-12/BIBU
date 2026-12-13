@@ -10,13 +10,15 @@ import {
   UserPlus,
 } from 'lucide-react'
 import { apiGet } from '../api'
-import type { DashboardData, PageId } from '../types'
+import type { DashboardData, PageId, SessionUser } from '../types'
 
 interface TableauDeBordPageProps {
   onNavigate: (page: PageId) => void
+  role: SessionUser['role']
 }
 
-export function TableauDeBordPage({ onNavigate }: TableauDeBordPageProps) {
+export function TableauDeBordPage({ onNavigate, role }: TableauDeBordPageProps) {
+  const isAdmin = role === 'ADMIN'
   const [data, setData] = useState<DashboardData | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -54,25 +56,34 @@ export function TableauDeBordPage({ onNavigate }: TableauDeBordPageProps) {
       {/* Quick Actions Bar */}
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <p className="font-body text-body-md text-on-neutral-soft">
-          Synthèse de l&apos;activité documentaire et des opérations de circulation du jour.
+          {isAdmin
+            ? 'Pilotage des ressources, des comptes et des paramètres de la bibliothèque.'
+            : 'Suivi du catalogue et des opérations de prêt et de retour.'}
         </p>
         <div className="flex items-center gap-gutter-sm">
-          <button
-            type="button"
-            onClick={() => onNavigate('emprunts-retours')}
-            className="inline-flex items-center gap-gutter-sm px-gutter-md h-10 rounded-md bg-surface text-primary border border-outline-strong font-label text-label-lg hover:bg-surface-container-low transition-colors duration-state-change"
-          >
-            <BookCheck className="w-4 h-4" aria-hidden="true" />
-            <span>Enregistrer un retour</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('emprunts-retours')}
-            className="inline-flex items-center gap-gutter-sm px-gutter-md h-10 rounded-md bg-accent text-on-accent font-label text-label-lg hover:opacity-90 transition-colors duration-state-change"
-          >
-            <BookPlus className="w-4 h-4" aria-hidden="true" />
-            <span>Nouveau prêt</span>
-          </button>
+          {isAdmin ? (
+            <>
+              <button type="button" onClick={() => onNavigate('administration')} className="inline-flex items-center gap-gutter-sm px-gutter-md h-10 rounded-md bg-surface text-primary border border-outline-strong font-label text-label-lg hover:bg-surface-container-low transition-colors duration-state-change">
+                <UserPlus className="w-4 h-4" aria-hidden="true" />
+                <span>Gérer les comptes</span>
+              </button>
+              <button type="button" onClick={() => onNavigate('statistiques')} className="inline-flex items-center gap-gutter-sm px-gutter-md h-10 rounded-md bg-accent text-on-accent font-label text-label-lg hover:opacity-90 transition-colors duration-state-change">
+                <LibraryBig className="w-4 h-4" aria-hidden="true" />
+                <span>Voir les statistiques</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => onNavigate('emprunts-retours')} className="inline-flex items-center gap-gutter-sm px-gutter-md h-10 rounded-md bg-surface text-primary border border-outline-strong font-label text-label-lg hover:bg-surface-container-low transition-colors duration-state-change">
+                <BookCheck className="w-4 h-4" aria-hidden="true" />
+                <span>Enregistrer un retour</span>
+              </button>
+              <button type="button" onClick={() => onNavigate('emprunts-retours')} className="inline-flex items-center gap-gutter-sm px-gutter-md h-10 rounded-md bg-accent text-on-accent font-label text-label-lg hover:opacity-90 transition-colors duration-state-change">
+                <BookPlus className="w-4 h-4" aria-hidden="true" />
+                <span>Nouveau prêt</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 

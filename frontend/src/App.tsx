@@ -274,7 +274,7 @@ function StaffRoutes() {
     <ProtectedRoute allowedRoles={['ADMIN', 'BIBLIOTHECAIRE']}>
       <Routes>
         <Route element={<StaffLayout />}>
-          <Route path="/tableau-de-bord" element={<TableauDeBordPage onNavigate={handleNavigate} />} />
+          <Route path="/tableau-de-bord" element={<TableauDeBordPage role={user!.role} onNavigate={handleNavigate} />} />
           <Route path="/catalogue" element={<CataloguePage role={user!.role} onOpenOuvrage={handleOpenOuvrage} onEditOuvrage={handleEditOuvrage} />} />
           <Route path="/detail-ouvrage/:id" element={<DetailOuvragePageRoute />} />
           <Route path="/exemplaires" element={<ExemplairesPage />} />

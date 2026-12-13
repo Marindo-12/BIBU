@@ -32,9 +32,15 @@ export function StatistiquesPage() {
 
   const maxPrets = Math.max(...data.topOuvrages.map((t) => t.prets), 1)
   const circ = 339.29 // 2 * pi * 54
-  const d1 = (data.repartitionExemplaires.disponible / 100) * circ
-  const d2 = (data.repartitionExemplaires.emprunte / 100) * circ
-  const d3 = (data.repartitionExemplaires.reserve / 100) * circ
+  const total = data.totalExemplaires
+  const pourcentage = (nombre: number) => total > 0 ? (nombre / total) * 100 : 0
+  const disponiblePct = pourcentage(data.repartitionExemplaires.disponible)
+  const empruntePct = pourcentage(data.repartitionExemplaires.emprunte)
+  const reservePct = pourcentage(data.repartitionExemplaires.reserve)
+  const indisponiblePct = pourcentage(data.repartitionExemplaires.indisponible)
+  const d1 = (disponiblePct / 100) * circ
+  const d2 = (empruntePct / 100) * circ
+  const d3 = (reservePct / 100) * circ
 
   return (
     <>
@@ -115,7 +121,7 @@ export function StatistiquesPage() {
                 transform="rotate(-90 74 74)"
               />
               <text x="74" y="70" textAnchor="middle" fill="#17324D" fontSize="18" fontWeight="700" fontFamily="Manrope, sans-serif">
-                {data.repartitionExemplaires.disponible.toString().replace('.', ',')}%
+                {disponiblePct.toFixed(1).replace('.', ',')}%
               </text>
               <text x="74" y="88" textAnchor="middle" fill="#64748B" fontSize="11" fontFamily="Inter, sans-serif">
                 Disponibles
@@ -123,16 +129,16 @@ export function StatistiquesPage() {
             </svg>
             <ul className="flex flex-col gap-gutter-sm font-label text-label-md">
               <li className="flex items-center gap-gutter-sm">
-                <span className="w-3 h-3 rounded-full bg-success" /> Disponible ({data.repartitionExemplaires.disponible.toString().replace('.', ',')} %)
+                <span className="w-3 h-3 rounded-full bg-success" /> Disponible ({disponiblePct.toFixed(1).replace('.', ',')} %)
               </li>
               <li className="flex items-center gap-gutter-sm">
-                <span className="w-3 h-3 rounded-full bg-info" /> Emprunté ({data.repartitionExemplaires.emprunte.toString().replace('.', ',')} %)
+                <span className="w-3 h-3 rounded-full bg-info" /> Emprunté ({empruntePct.toFixed(1).replace('.', ',')} %)
               </li>
               <li className="flex items-center gap-gutter-sm">
-                <span className="w-3 h-3 rounded-full bg-warning" /> Réservé ({data.repartitionExemplaires.reserve.toString().replace('.', ',')} %)
+                <span className="w-3 h-3 rounded-full bg-warning" /> Réservé ({reservePct.toFixed(1).replace('.', ',')} %)
               </li>
               <li className="flex items-center gap-gutter-sm">
-                <span className="w-3 h-3 rounded-full bg-outline-strong" /> Indisponible ({data.repartitionExemplaires.indisponible.toString().replace('.', ',')} %)
+                <span className="w-3 h-3 rounded-full bg-outline-strong" /> Indisponible ({indisponiblePct.toFixed(1).replace('.', ',')} %)
               </li>
             </ul>
           </div>

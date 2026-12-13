@@ -407,8 +407,9 @@ public class DashboardController {
                             (int) actifs,
                             (int) retards,
                             actifs >= quota,
-                            rs.getString("statut_adherent").equals("SUSPENDU") || actifs >= quota,
-                            actifs >= quota ? "Quota d'emprunts atteint" : null
+                            rs.getString("statut_adherent").equals("SUSPENDU") || actifs >= quota || retards > 0,
+                            retards > 0 ? "Emprunt(s) en retard : compte bloqué jusqu'au retour" :
+                                    (actifs >= quota ? "Quota d'emprunts atteint" : null)
                     );
                 })
                 .optional()
