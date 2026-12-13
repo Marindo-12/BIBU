@@ -43,6 +43,7 @@ interface ShellContextValue {
   handleLogout: () => void
   handleNavigate: (page: PageId) => void
   handleOpenOuvrage: (id: number) => void
+  handleEditOuvrage: (id: number) => void
   handleBackFromDetail: () => void
   handleBorrowCopy: () => void
   handleNavigateExemplaires: () => void
@@ -192,6 +193,10 @@ function ShellProvider({ children }: { children: ReactNode }) {
     navigate(`/detail-ouvrage/${id}`)
   }, [navigate])
 
+  const handleEditOuvrage = useCallback((id: number) => {
+    navigate(`/detail-ouvrage/${id}`, { state: { startInEdit: true } })
+  }, [navigate])
+
   const handleBackFromDetail = useCallback(() => {
     navigate('/catalogue')
   }, [navigate])
@@ -235,6 +240,7 @@ function ShellProvider({ children }: { children: ReactNode }) {
     handleLogout,
     handleNavigate,
     handleOpenOuvrage,
+    handleEditOuvrage,
     handleBackFromDetail,
     handleBorrowCopy,
     handleNavigateExemplaires,
@@ -262,14 +268,14 @@ function PublicRoutes() {
 }
 
 function StaffRoutes() {
-  const { user, handleNavigate, handleOpenOuvrage, handleVoirOuvrages, loadDashboard } = useShell()
+  const { user, handleNavigate, handleOpenOuvrage, handleEditOuvrage, handleVoirOuvrages, loadDashboard } = useShell()
 
   return (
     <ProtectedRoute allowedRoles={['ADMIN', 'BIBLIOTHECAIRE']}>
       <Routes>
         <Route element={<StaffLayout />}>
           <Route path="/tableau-de-bord" element={<TableauDeBordPage onNavigate={handleNavigate} />} />
-          <Route path="/catalogue" element={<CataloguePage role={user!.role} onOpenOuvrage={handleOpenOuvrage} />} />
+          <Route path="/catalogue" element={<CataloguePage role={user!.role} onOpenOuvrage={handleOpenOuvrage} onEditOuvrage={handleEditOuvrage} />} />
           <Route path="/detail-ouvrage/:id" element={<DetailOuvragePageRoute />} />
           <Route path="/exemplaires" element={<ExemplairesPage />} />
           <Route path="/auteurs" element={<AuteursPage role={user!.role} onVoirOuvrages={handleVoirOuvrages} />} />
@@ -305,6 +311,7 @@ function AdherentRoutes() {
 
 function DetailOuvragePageRoute() {
   const { id } = useParams<{ id: string }>()
+  const location = useLocation()
   const { handleBackFromDetail, handleBorrowCopy, handleNavigateExemplaires, handleNavigateReservations, loadDashboard, user } = useShell()
 
   return (
@@ -316,6 +323,10 @@ function DetailOuvragePageRoute() {
       onNavigateReservations={handleNavigateReservations}
       onRefreshShell={loadDashboard}
       role={user!.role}
+      startInEdit={
+        user!.role !== 'ADHERENT'
+        && Boolean((location.state as { startInEdit?: boolean } | null)?.startInEdit)
+      }
     />
   )
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, Bookmark, Pencil, Plus, X } from 'lucide-react'
 import { apiGet, apiPost, apiPut } from '../api'
 import { BookCover } from '../components/BookCover'
@@ -12,6 +12,7 @@ interface DetailOuvragePageProps {
   onNavigateExemplaires: () => void
   onNavigateReservations: () => void
   onRefreshShell: () => void
+  startInEdit?: boolean
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -29,11 +30,13 @@ export function DetailOuvragePage({
   onNavigateExemplaires,
   onNavigateReservations,
   onRefreshShell,
+  startInEdit = false,
 }: DetailOuvragePageProps) {
   const [ouvrage, setOuvrage] = useState<OuvrageDetail | null>(null)
   const [adherents, setAdherents] = useState<Adherent[]>([])
   const [reserveModalOpen, setReserveModalOpen] = useState(false)
   const [editModalOpen, setEditModalOpen] = useState(false)
+  const startEditHandled = useRef(false)
   const [selectedAdherentId, setSelectedAdherentId] = useState('')
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -54,10 +57,14 @@ export function DetailOuvragePage({
           setEditTitre(o.titre)
           setEditSousTitre(o.sousTitre)
           setEditResume(o.resume)
+          if (startInEdit && !startEditHandled.current) {
+            setEditModalOpen(true)
+            startEditHandled.current = true
+          }
         }
       })
       .catch((e: Error) => setMessage({ ok: false, text: e.message }))
-  }, [ouvrageId, role])
+  }, [ouvrageId, role, startInEdit])
 
   useEffect(load, [load])
 

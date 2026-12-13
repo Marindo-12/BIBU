@@ -1,18 +1,35 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { CheckCircle2, Clock, Eye, LayoutGrid, List, Plus, Search, X } from 'lucide-react'
-import { apiGet, apiPost } from '../api'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Eye,
+  FileUp,
+  LayoutGrid,
+  List,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { apiDelete, apiGet, apiPost } from '../api'
 import { BookCover } from '../components/BookCover'
+import { ImportOuvragesModal } from '../components/ImportOuvragesModal'
 import type { Auteur, Ouvrage, SessionUser } from '../types'
 
 interface CataloguePageProps {
   role: SessionUser['role']
   initialQuery?: string
   onOpenOuvrage: (id: number) => void
+  onEditOuvrage?: (id: number) => void
 }
 
-export function CataloguePage({ role, initialQuery = '', onOpenOuvrage }: CataloguePageProps) {
+export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOuvrage }: CataloguePageProps) {
   const [ouvrages, setOuvrages] = useState<Ouvrage[]>([])
   const [auteurs, setAuteurs] = useState<Auteur[]>([])
+  const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState(initialQuery)
   const [domaine, setDomaine] = useState('ALL')
   const [auteurFilter, setAuteurFilter] = useState('ALL')
@@ -20,6 +37,10 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage }: Catalo
   const [dispo, setDispo] = useState('ALL')
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table')
   const [modalOpen, setModalOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [ouvrageToDelete, setOuvrageToDelete] = useState<Ouvrage | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const [titre, setTitre] = useState('')
@@ -30,13 +51,22 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage }: Catalo
   const [idAuteur, setIdAuteur] = useState('')
 
   const load = useCallback(() => {
-    Promise.all([apiGet<Ouvrage[]>('/api/ouvrages'), apiGet<Auteur[]>('/api/auteurs')])
+    Promise.all([
+      apiGet<Ouvrage[]>('/api/ouvrages'),
+      apiGet<Auteur[]>('/api/auteurs'),
+    ])
       .then(([o, a]) => {
         setOuvrages(o ?? [])
         setAuteurs(a ?? [])
+        setError(null)
       })
-      .catch((e: Error) => setError(e.message))
+      .catch((loadError: Error) => setError(loadError.message))
+      .finally(() => setLoading(false))
   }, [])
+  const refresh = useCallback(() => {
+    setLoading(true)
+    load()
+  }, [load])
 
   useEffect(load, [load])
 
@@ -77,16 +107,45 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage }: Catalo
       setNewDomaine('')
       setIdAuteur('')
       setModalOpen(false)
-      load()
+      refresh()
     } catch (err) {
-      setError((err as Error).message)
+      setError(err instanceof Error ? err.message : 'Impossible d’enregistrer cet ouvrage.')
+    }
+  }
+
+  async function deleteOuvrage() {
+    if (!ouvrageToDelete) return
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await apiDelete(`/api/ouvrages/${ouvrageToDelete.id}`)
+      setOuvrageToDelete(null)
+      refresh()
+    } catch (deleteFailure) {
+      setDeleteError(deleteFailure instanceof Error
+        ? deleteFailure.message
+        : 'Impossible de supprimer cet ouvrage.')
+    } finally {
+      setDeleting(false)
     }
   }
 
   return (
     <>
-      {/* Search & Action Header */}
-      <section className="bg-surface border border-outline rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      <section className="space-y-gutter-md rounded-md border border-outline bg-surface p-gutter-lg shadow-sm">
+        <div className="flex flex-wrap items-end justify-between gap-gutter-md">
+          <div>
+            <p className="font-label text-label-sm uppercase tracking-wide text-on-neutral-soft">Fonds documentaire</p>
+            <h1 className="mt-1 font-headline text-headline-lg text-primary">Catalogue des ouvrages</h1>
+            <p className="mt-1 text-body-sm text-on-neutral-soft">
+              Recherchez, consultez et gérez les notices bibliographiques de la bibliothèque.
+            </p>
+          </div>
+          <span className="rounded-full bg-surface-container-low px-gutter-md py-gutter-xs font-label text-label-sm text-on-neutral-soft">
+            {ouvrages.length} ouvrage(s)
+          </span>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-gutter-md">
           <div className="relative flex-1 min-w-[280px] flex items-center">
             <span aria-hidden="true" className="absolute left-3.5 text-on-neutral-soft pointer-events-none flex items-center">
@@ -123,14 +182,24 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage }: Catalo
               </button>
             </div>
             {role !== 'ADHERENT' && (
-              <button
-                type="button"
-                onClick={() => setModalOpen(true)}
-                className="inline-flex items-center gap-gutter-sm px-gutter-md h-11 rounded-md bg-accent text-on-accent font-label text-label-lg hover:opacity-90 transition-colors duration-state-change"
-              >
-                <Plus className="w-4 h-4" aria-hidden="true" />
-                <span>Ajouter un ouvrage</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setImportOpen(true)}
+                  className="inline-flex h-11 items-center gap-gutter-sm rounded-md border border-outline-strong bg-surface px-gutter-md font-label text-label-md text-primary hover:bg-surface-container-low"
+                >
+                  <FileUp className="h-4 w-4" aria-hidden="true" />
+                  <span>Importer des ouvrages</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(true)}
+                  className="inline-flex h-11 items-center gap-gutter-sm rounded-md bg-accent px-gutter-md font-label text-label-md text-on-accent transition-colors duration-state-change hover:opacity-90"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>Ajouter un ouvrage</span>
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -185,59 +254,83 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage }: Catalo
       </section>
 
       {error && (
-        <div className="p-gutter-sm px-gutter-md rounded-DEFAULT bg-danger-soft text-on-danger-soft font-label text-label-md">
-          {error}
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-gutter-sm rounded-DEFAULT bg-danger/5 px-gutter-md py-gutter-sm text-label-md text-on-danger-soft">
+          <span>{error}</span>
+          <button type="button" onClick={refresh} className="font-label underline">
+            Réessayer
+          </button>
         </div>
       )}
 
-      {viewMode === 'table' ? (
+      {loading && ouvrages.length === 0 ? (
+        <div role="status" className="flex min-h-48 items-center justify-center gap-gutter-sm rounded-md border border-outline bg-surface text-on-neutral-soft">
+          <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
+          Chargement du catalogue…
+        </div>
+      ) : viewMode === 'table' ? (
         <section className="bg-surface border border-outline rounded-md shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-surface-container-low border-b border-outline">
+          <div className="max-h-[calc(100vh-22rem)] min-h-48 overflow-auto">
+            <table className="w-full min-w-[1180px] table-fixed border-collapse text-left">
+              <thead className="sticky top-0 z-10 border-b border-outline bg-surface-container-low shadow-sm">
                 <tr>
-                  <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">Ouvrage</th>
-                  <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">Auteur(s)</th>
-                  <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">ISBN &amp; Classification</th>
-                  <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">Domaine</th>
-                  <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">Disponibilité</th>
-                  <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary text-right">Actions</th>
+                  <th scope="col" className="w-[25%] px-gutter-md py-gutter-sm font-label text-label-sm text-primary">Ouvrage</th>
+                  <th scope="col" className="w-[15%] px-gutter-md py-gutter-sm font-label text-label-sm text-primary">Auteur(s)</th>
+                  <th scope="col" className="w-[27%] px-gutter-md py-gutter-sm font-label text-label-sm text-primary">Informations bibliographiques</th>
+                  <th scope="col" className="w-[11%] px-gutter-md py-gutter-sm font-label text-label-sm text-primary">Domaine</th>
+                  <th scope="col" className="w-[12%] px-gutter-md py-gutter-sm font-label text-label-sm text-primary">Disponibilité</th>
+                  <th scope="col" className="w-[10%] px-gutter-sm py-gutter-sm text-right font-label text-label-sm text-primary">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline">
                 {filtered.map((o) => (
-                  <tr key={o.id} className="hover:bg-background transition-colors duration-state-change">
-                    <td className="py-gutter-md px-gutter-md">
-                      <div className="flex items-center gap-gutter-md">
+                  <tr key={o.id} className="h-28 transition-colors duration-state-change hover:bg-surface-container-low/70">
+                    <td className="h-28 px-gutter-md py-gutter-sm">
+                      <div className="flex h-full items-center gap-gutter-sm">
                         <BookCover
                           src={o.couvertureUrl}
                           alt={`Couverture ${o.titre}`}
-                          className="w-10 h-14 object-cover rounded-sm border border-outline shrink-0"
+                          className="h-16 w-12 shrink-0 rounded-sm border border-outline object-cover"
                         />
-                        <div className="flex flex-col">
+                        <div className="min-w-0">
                           <button
                             type="button"
                             onClick={() => onOpenOuvrage(o.id)}
-                            className="font-label text-label-lg text-primary hover:underline text-left"
+                            className="line-clamp-2 text-left font-label text-label-md text-primary hover:underline"
                           >
                             {o.titre}
                           </button>
-                          <span className="font-label text-label-sm text-on-neutral-soft">
-                            {o.editeur} • {o.edition} ({o.anneePublication}) • {o.langue}
-                          </span>
+                          {o.sousTitre && <p className="mt-0.5 line-clamp-1 text-label-sm text-on-neutral-soft">{o.sousTitre}</p>}
                         </div>
                       </div>
                     </td>
-                    <td className="py-gutter-md px-gutter-md font-body text-body-md text-on-surface">{o.auteursLabel}</td>
-                    <td className="py-gutter-md px-gutter-md">
-                      <div className="flex flex-col">
-                        <span className="font-body text-body-md text-on-surface tabular-nums">{o.isbn}</span>
-                        <span className="font-label text-label-sm text-on-neutral-soft">{o.classification}</span>
+                    <td className="h-28 px-gutter-md py-gutter-sm">
+                      <p className="line-clamp-3 text-body-sm text-on-surface" title={o.auteursLabel || 'Auteur non renseigné'}>
+                        {o.auteursLabel || 'Auteur non renseigné'}
+                      </p>
+                    </td>
+                    <td className="h-28 px-gutter-md py-gutter-sm">
+                      <div className="space-y-0.5 overflow-hidden text-label-sm">
+                        <p className="truncate text-on-surface" title={`ISBN : ${o.isbn || 'Non renseigné'}`}>
+                          <span className="text-on-neutral-soft">ISBN</span> · {o.isbn || 'Non renseigné'}
+                        </p>
+                        <p className="truncate text-on-surface" title={`Éditeur : ${o.editeur || 'Non renseigné'}`}>
+                          <span className="text-on-neutral-soft">Éditeur</span> · {o.editeur || 'Non renseigné'}
+                        </p>
+                        <p className="truncate text-on-surface">
+                          <span className="text-on-neutral-soft">Année / langue</span> · {o.anneePublication || '—'} / {o.langue || '—'}
+                        </p>
+                        <p className="truncate text-on-surface" title={`Classification : ${o.classification || 'Non renseignée'}`}>
+                          <span className="text-on-neutral-soft">Classification</span> · {o.classification || 'Non renseignée'}
+                        </p>
                       </div>
                     </td>
-                    <td className="py-gutter-md px-gutter-md font-body text-body-md text-on-neutral-soft">{o.domaine}</td>
-                    <td className="py-gutter-md px-gutter-md">
-                      <div className="flex flex-col gap-gutter-xs items-start">
+                    <td className="h-28 px-gutter-md py-gutter-sm">
+                      <span className="inline-flex max-w-full truncate rounded-full bg-surface-container-low px-gutter-sm py-gutter-xs text-label-sm text-on-surface" title={o.domaine || 'Non renseigné'}>
+                        {o.domaine || 'Non renseigné'}
+                      </span>
+                    </td>
+                    <td className="h-28 px-gutter-md py-gutter-sm">
+                      <div className="flex flex-col items-start gap-gutter-xs">
                         <span
                           className={`inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm tabular-nums ${
                             o.disponibles > 0 ? 'bg-success-soft text-on-success-soft' : 'bg-warning-soft text-on-warning-soft'
@@ -257,29 +350,79 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage }: Catalo
                         </span>
                       </div>
                     </td>
-                    <td className="py-gutter-md px-gutter-md text-right">
-                      <button
-                        type="button"
-                        onClick={() => onOpenOuvrage(o.id)}
-                        className="inline-flex items-center gap-gutter-xs px-gutter-sm h-9 rounded-DEFAULT border border-outline-strong bg-surface text-primary font-label text-label-sm hover:bg-surface-container-low"
-                      >
-                        <Eye className="w-4 h-4" aria-hidden="true" /> Voir les exemplaires
-                      </button>
+                    <td className="h-28 px-gutter-sm py-gutter-sm">
+                      <div className="flex flex-wrap justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => onOpenOuvrage(o.id)}
+                          aria-label={`Consulter ${o.titre}`}
+                          title="Consulter"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-DEFAULT border border-outline bg-surface text-primary hover:bg-surface-container-low"
+                        >
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        {role !== 'ADHERENT' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => onEditOuvrage?.(o.id)}
+                              aria-label={`Modifier ${o.titre}`}
+                              title="Modifier"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-DEFAULT border border-outline bg-surface text-primary hover:bg-surface-container-low"
+                            >
+                              <Pencil className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeleteError(null)
+                                setOuvrageToDelete(o)
+                              }}
+                              aria-label={`Supprimer ${o.titre}`}
+                              title="Supprimer"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-DEFAULT border border-outline bg-surface text-danger hover:bg-danger/5"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
+                {!loading && filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="h-48 px-gutter-lg text-center">
+                      <p className="font-label text-label-lg text-on-surface">
+                        {ouvrages.length === 0 ? 'Le catalogue est encore vide.' : 'Aucun ouvrage ne correspond à ces critères.'}
+                      </p>
+                      <p className="mt-1 text-body-sm text-on-neutral-soft">
+                        {ouvrages.length === 0 ? 'Ajoutez un ouvrage ou importez un fichier JSON.' : 'Modifiez la recherche ou les filtres.'}
+                      </p>
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
 
           <footer className="px-gutter-lg py-gutter-md border-t border-outline flex items-center justify-between bg-surface">
             <span className="font-label text-label-md text-on-neutral-soft tabular-nums">
-              Affichage de {filtered.length} sur {ouvrages.length} ouvrages
+              {filtered.length} résultat(s) sur {ouvrages.length} ouvrage(s)
             </span>
+            {loading && <span className="text-label-sm text-on-neutral-soft">Actualisation…</span>}
           </footer>
         </section>
       ) : (
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+        <section className="grid grid-cols-1 items-stretch gap-gutter-lg sm:grid-cols-2 lg:grid-cols-4">
+          {!loading && filtered.length === 0 && (
+            <div className="col-span-full rounded-md border border-outline bg-surface p-gutter-xl text-center">
+              <p className="font-label text-label-lg text-on-surface">
+                {ouvrages.length === 0 ? 'Le catalogue est encore vide.' : 'Aucun ouvrage ne correspond à ces critères.'}
+              </p>
+              <p className="mt-1 text-body-sm text-on-neutral-soft">Essayez une autre recherche ou modifiez les filtres.</p>
+            </div>
+          )}
           {filtered.map((o) => (
             <article
               key={o.id}
@@ -294,7 +437,7 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage }: Catalo
                 <h3 className="font-title text-title-md text-primary">{o.titre}</h3>
                 <p className="font-body text-body-md text-on-neutral-soft">{o.auteursLabel}</p>
               </div>
-              <div className="flex items-center justify-between pt-gutter-sm border-t border-outline">
+              <div className="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline">
                 <span
                   className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${
                     o.disponibles > 0 ? 'bg-success-soft text-on-success-soft' : 'bg-warning-soft text-on-warning-soft'
@@ -302,13 +445,101 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage }: Catalo
                 >
                   {o.disponibles} / {o.total} disponibles
                 </span>
-                <button type="button" onClick={() => onOpenOuvrage(o.id)} className="font-label text-label-sm text-primary hover:underline">
-                  Détails
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onOpenOuvrage(o.id)}
+                    aria-label={`Consulter ${o.titre}`}
+                    title="Consulter"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-DEFAULT border border-outline text-primary hover:bg-surface-container-low"
+                  >
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  {role !== 'ADHERENT' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onEditOuvrage?.(o.id)}
+                        aria-label={`Modifier ${o.titre}`}
+                        title="Modifier"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-DEFAULT border border-outline text-primary hover:bg-surface-container-low"
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteError(null)
+                          setOuvrageToDelete(o)
+                        }}
+                        aria-label={`Supprimer ${o.titre}`}
+                        title="Supprimer"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-DEFAULT border border-outline text-danger hover:bg-danger/5"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             </article>
           ))}
         </section>
+      )}
+
+      {importOpen && role !== 'ADHERENT' && (
+        <ImportOuvragesModal
+          existingOuvrages={ouvrages}
+          onClose={() => setImportOpen(false)}
+          onImported={refresh}
+        />
+      )}
+
+      {ouvrageToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-primary-dark/50 p-gutter-md">
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-ouvrage-title"
+            className="w-full max-w-md space-y-gutter-md rounded-lg border border-outline bg-surface p-gutter-lg shadow-xl"
+          >
+            <div className="flex items-start gap-gutter-sm">
+              <AlertTriangle className="mt-1 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+              <div>
+                <h2 id="delete-ouvrage-title" className="font-headline text-headline-sm text-primary">
+                  Supprimer cet ouvrage ?
+                </h2>
+                <p className="mt-1 text-body-sm text-on-neutral-soft">
+                  « {ouvrageToDelete.titre} » sera supprimé s’il ne possède aucun exemplaire ni réservation.
+                </p>
+              </div>
+            </div>
+            {deleteError && (
+              <p role="alert" className="rounded-DEFAULT bg-danger/5 p-gutter-sm text-body-sm text-on-danger-soft">
+                {deleteError}
+              </p>
+            )}
+            <div className="flex justify-end gap-gutter-sm">
+              <button
+                type="button"
+                onClick={() => setOuvrageToDelete(null)}
+                disabled={deleting}
+                className="h-10 rounded-md border border-outline-strong px-gutter-md font-label text-label-md text-primary"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={() => void deleteOuvrage()}
+                disabled={deleting}
+                className="inline-flex h-10 items-center gap-gutter-xs rounded-md bg-danger px-gutter-md font-label text-label-md text-on-danger disabled:opacity-50"
+              >
+                {deleting && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {deleting ? 'Suppression…' : 'Supprimer'}
+              </button>
+            </div>
+          </section>
+        </div>
       )}
 
       {/* Add Book Modal */}

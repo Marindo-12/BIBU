@@ -3,6 +3,22 @@ import type { SessionUser } from './types'
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 const TOKEN_KEY = 'bibu_token'
 
+export class ApiError extends Error {
+  readonly status: number
+  readonly details: string[]
+
+  constructor(
+    message: string,
+    status: number,
+    details: string[] = [],
+  ) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.details = details
+  }
+}
+
 export interface AuthResponse {
   token: string
   role: SessionUser['role']
@@ -40,14 +56,28 @@ async function request<T>(url: string, options: RequestInit = {}, authenticate =
   if (!response.ok) {
     const text = await response.text()
     let message = text
+    let details: string[] = []
     try {
-      const body: { error?: string; detail?: string; message?: string } = JSON.parse(text)
-      message = body.error ?? body.detail ?? body.message ?? text
+      const body: unknown = JSON.parse(text)
+      if (typeof body === 'object' && body !== null && !Array.isArray(body)) {
+        const payload = body as {
+          error?: unknown
+          detail?: unknown
+          message?: unknown
+          errors?: unknown
+        }
+        message = [payload.error, payload.detail, payload.message].find(
+          (value): value is string => typeof value === 'string',
+        ) ?? text
+        details = Array.isArray(payload.errors)
+          ? payload.errors.filter((value): value is string => typeof value === 'string')
+          : []
+      }
     } catch {
       // The response body was not JSON; keep its text as the error.
     }
     if (response.status === 401 && authenticate) clearAccessToken()
-    throw new Error(message || `Le serveur a répondu ${response.status}`)
+    throw new ApiError(message || `Le serveur a répondu ${response.status}`, response.status, details)
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
@@ -73,6 +103,10 @@ export function apiPatch<T>(url: string, body?: unknown): Promise<T> {
     method: 'PATCH',
     body: body === undefined ? undefined : JSON.stringify(body),
   })
+}
+
+export function apiDelete<T = void>(url: string): Promise<T> {
+  return request<T>(url, { method: 'DELETE' })
 }
 
 export async function apiLogin(identifiant: string, password: string): Promise<AuthResponse> {
