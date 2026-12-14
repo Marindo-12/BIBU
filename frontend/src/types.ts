@@ -56,8 +56,8 @@ export interface Exemplaire {
   codeBarres: string
   etat: 'NEUF' | 'BON' | 'ABIME' | 'DETERIORE'
   rayon: string
-  dateAcquisition: string
-  prixAcquisition: number
+  dateAcquisition: string | null
+  prixAcquisition: number | null
   statutExemplaire: 'DISPONIBLE' | 'EMPRUNTE' | 'RESERVE' | 'PERDU' | 'RETIRE'
   dateRetourPrevue?: string | null
 }

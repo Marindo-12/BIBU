@@ -27,6 +27,7 @@ export function ExemplairesPage() {
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [editItem, setEditItem] = useState<Exemplaire | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
 
   const [newOuvrageId, setNewOuvrageId] = useState('')
   const [newCode, setNewCode] = useState('')
@@ -38,16 +39,24 @@ export function ExemplairesPage() {
   const [editEtat, setEditEtat] = useState<Exemplaire['etat']>('BON')
   const [editStatut, setEditStatut] = useState<Exemplaire['statutExemplaire']>('DISPONIBLE')
 
-  const load = useCallback(() => {
-    Promise.all([apiGet<Exemplaire[]>('/api/exemplaires'), apiGet<Ouvrage[]>('/api/ouvrages')])
-      .then(([ex, o]) => {
-        setExemplaires(ex ?? [])
-        setOuvrages(o ?? [])
-      })
-      .catch((e: Error) => setError(e.message))
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const [exemplairesData, ouvragesData] = await Promise.all([
+        apiGet<Exemplaire[]>('/api/exemplaires'),
+        apiGet<Ouvrage[]>('/api/ouvrages'),
+      ])
+      setExemplaires(Array.isArray(exemplairesData) ? exemplairesData : [])
+      setOuvrages(Array.isArray(ouvragesData) ? ouvragesData : [])
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
-  useEffect(load, [load])
+  useEffect(() => { void load() }, [load])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -150,8 +159,11 @@ export function ExemplairesPage() {
       </section>
 
       {error && (
-        <div className="p-gutter-sm px-gutter-md rounded-DEFAULT bg-danger-soft text-on-danger-soft font-label text-label-md">
+        <div role="alert" className="p-gutter-sm px-gutter-md rounded-DEFAULT bg-danger-soft text-on-danger-soft font-label text-label-md flex flex-wrap items-center justify-between gap-gutter-sm">
           {error}
+          <button type="button" onClick={() => void load()} disabled={loading} className="underline disabled:opacity-50">
+            Réessayer
+          </button>
         </div>
       )}
 
@@ -170,7 +182,7 @@ export function ExemplairesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-outline">
-              {filtered.map((ex) => (
+              {!loading && filtered.map((ex) => (
                 <tr key={ex.id} className="hover:bg-background">
                   <td className="py-gutter-md px-gutter-md font-label text-label-lg text-primary tabular-nums">{ex.codeBarres}</td>
                   <td className="py-gutter-md px-gutter-md font-body text-body-md text-on-surface">{ex.titreOuvrage}</td>
@@ -187,7 +199,13 @@ export function ExemplairesPage() {
                     {ETAT_LABELS[ex.etat]}
                   </td>
                   <td className="py-gutter-md px-gutter-md font-body text-body-md text-on-neutral-soft tabular-nums">
-                    {new Date(ex.dateAcquisition).toLocaleDateString('fr-FR')} • {ex.prixAcquisition.toFixed(2).replace('.', ',')} €
+                    {ex.dateAcquisition
+                      ? new Date(`${ex.dateAcquisition}T00:00:00`).toLocaleDateString('fr-FR')
+                      : 'Date inconnue'}
+                    {' • '}
+                    {typeof ex.prixAcquisition === 'number' && Number.isFinite(ex.prixAcquisition)
+                      ? `${ex.prixAcquisition.toFixed(2).replace('.', ',')} €`
+                      : 'Prix non renseigné'}
                   </td>
                   <td className="py-gutter-md px-gutter-md">
                     <span
@@ -222,6 +240,22 @@ export function ExemplairesPage() {
                   </td>
                 </tr>
               ))}
+              {!loading && filtered.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="py-gutter-xl px-gutter-md text-center font-body text-body-md text-on-neutral-soft">
+                    {error ? 'Les exemplaires ne sont pas disponibles.' : exemplaires.length === 0
+                      ? 'Aucun exemplaire enregistré pour le moment.'
+                      : 'Aucun exemplaire ne correspond à ces filtres.'}
+                  </td>
+                </tr>
+              )}
+              {loading && (
+                <tr>
+                  <td colSpan={7} className="py-gutter-xl px-gutter-md text-center font-body text-body-md text-on-neutral-soft">
+                    Chargement des exemplaires...
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

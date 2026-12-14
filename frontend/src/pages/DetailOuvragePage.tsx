@@ -264,7 +264,13 @@ export function DetailOuvragePage({
                   <td className="py-gutter-md px-gutter-md font-body text-body-md text-on-surface">{ex.rayon}</td>
                   <td className="py-gutter-md px-gutter-md font-body text-body-md text-on-neutral-soft">{ex.etat}</td>
                   <td className="py-gutter-md px-gutter-md font-body text-body-md text-on-neutral-soft tabular-nums">
-                    {new Date(ex.dateAcquisition).toLocaleDateString('fr-FR')} • {ex.prixAcquisition.toFixed(2).replace('.', ',')} €
+                    {ex.dateAcquisition
+                      ? new Date(`${ex.dateAcquisition}T00:00:00`).toLocaleDateString('fr-FR')
+                      : 'Date inconnue'}
+                    {' • '}
+                    {typeof ex.prixAcquisition === 'number' && Number.isFinite(ex.prixAcquisition)
+                      ? `${ex.prixAcquisition.toFixed(2).replace('.', ',')} €`
+                      : 'Prix non renseigné'}
                   </td>
                   <td className="py-gutter-md px-gutter-md">
                     <span
