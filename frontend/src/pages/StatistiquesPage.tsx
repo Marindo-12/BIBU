@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet } from '../api'
 import type { StatistiquesData } from '../types'
+import { BarChart, SegmentedBar } from '../components/charts'
 
 export function StatistiquesPage() {
   const [data, setData] = useState<StatistiquesData | null>(null)
@@ -30,17 +31,19 @@ export function StatistiquesPage() {
     )
   }
 
-  const maxPrets = Math.max(...data.topOuvrages.map((t) => t.prets), 1)
-  const circ = 339.29 // 2 * pi * 54
-  const total = data.totalExemplaires
-  const pourcentage = (nombre: number) => total > 0 ? (nombre / total) * 100 : 0
-  const disponiblePct = pourcentage(data.repartitionExemplaires.disponible)
-  const empruntePct = pourcentage(data.repartitionExemplaires.emprunte)
-  const reservePct = pourcentage(data.repartitionExemplaires.reserve)
-  const indisponiblePct = pourcentage(data.repartitionExemplaires.indisponible)
-  const d1 = (disponiblePct / 100) * circ
-  const d2 = (empruntePct / 100) * circ
-  const d3 = (reservePct / 100) * circ
+  // Transform data for charts
+  const topOuvragesData = data.topOuvrages.slice(0, 10).map((item) => ({
+    name: item.titre.length > 30 ? item.titre.substring(0, 30) + '…' : item.titre,
+    value: item.prets,
+    fullTitle: item.titre,
+  })).reverse(); // Reverse for horizontal bar chart (largest at top)
+
+  const repartitionSegments = [
+    { key: 'disponible', name: 'Disponible', value: data.repartitionExemplaires.disponible, color: '#16845B' },
+    { key: 'emprunte', name: 'Emprunté', value: data.repartitionExemplaires.emprunte, color: '#2563A6' },
+    { key: 'reserve', name: 'Réservé', value: data.repartitionExemplaires.reserve, color: '#B96B12' },
+    { key: 'indisponible', name: 'Indisponible', value: data.repartitionExemplaires.indisponible, color: '#9CA3AF' },
+  ];
 
   return (
     <>
@@ -57,24 +60,26 @@ export function StatistiquesPage() {
             <h2 className="font-headline text-headline-sm text-primary">Top des ouvrages empruntés</h2>
             <p className="font-label text-label-md text-on-neutral-soft">Nombre cumulé d&apos;emprunts</p>
           </header>
-          <div className="flex flex-col gap-gutter-md">
-            {data.topOuvrages.map((item, idx) => {
-              const pct = Math.round((item.prets / maxPrets) * 92)
-              return (
-                <div key={item.id} className="flex flex-col gap-gutter-xs">
-                  <div className="flex justify-between font-label text-label-md">
-                    <span>{item.titre}</span>
-                    <span className="tabular-nums text-primary">{item.prets} prêts</span>
-                  </div>
-                  <div className="w-full h-3 rounded-full bg-surface-container-low overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${idx < 2 ? 'bg-accent' : 'bg-primary'}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              )
-            })}
+          <div className="w-full">
+            <BarChart
+              data={topOuvragesData}
+              xKey="name"
+              series={[
+                { dataKey: 'value', name: 'Prêts', color: '#1F4D7A' },
+              ]}
+              height={380}
+              layout="horizontal"
+              showLegend={false}
+              showGrid={true}
+              showXAxis={true}
+              showYAxis={true}
+              xDomain={[0, 'auto']}
+              maxBarThickness={20}
+              yAxisWidth={200}
+              xAxisHeight={40}
+              aria-label="Top 10 des ouvrages les plus empruntés"
+              tooltipFormatter={(value) => [value.toLocaleString('fr-FR'), 'prêts']}
+            />
           </div>
         </article>
 
@@ -85,62 +90,15 @@ export function StatistiquesPage() {
               Taux d&apos;occupation du fonds ({data.totalExemplaires} copies suivies)
             </p>
           </header>
-          <div className="flex flex-wrap items-center justify-around gap-gutter-lg py-gutter-sm">
-            <svg width="148" height="148" viewBox="0 0 148 148" role="img" aria-label="Répartition des exemplaires par statut">
-              <circle cx="74" cy="74" r="54" fill="none" stroke="#E2E8F0" strokeWidth="20" />
-              <circle
-                cx="74"
-                cy="74"
-                r="54"
-                fill="none"
-                stroke="#16845B"
-                strokeWidth="20"
-                strokeDasharray={`${d1} ${circ}`}
-                transform="rotate(-90 74 74)"
-              />
-              <circle
-                cx="74"
-                cy="74"
-                r="54"
-                fill="none"
-                stroke="#2563A6"
-                strokeWidth="20"
-                strokeDasharray={`${d2} ${circ}`}
-                strokeDashoffset={-d1}
-                transform="rotate(-90 74 74)"
-              />
-              <circle
-                cx="74"
-                cy="74"
-                r="54"
-                fill="none"
-                stroke="#B96B12"
-                strokeWidth="20"
-                strokeDasharray={`${d3} ${circ}`}
-                strokeDashoffset={-(d1 + d2)}
-                transform="rotate(-90 74 74)"
-              />
-              <text x="74" y="70" textAnchor="middle" fill="#17324D" fontSize="18" fontWeight="700" fontFamily="Manrope, sans-serif">
-                {disponiblePct.toFixed(1).replace('.', ',')}%
-              </text>
-              <text x="74" y="88" textAnchor="middle" fill="#64748B" fontSize="11" fontFamily="Inter, sans-serif">
-                Disponibles
-              </text>
-            </svg>
-            <ul className="flex flex-col gap-gutter-sm font-label text-label-md">
-              <li className="flex items-center gap-gutter-sm">
-                <span className="w-3 h-3 rounded-full bg-success" /> Disponible ({disponiblePct.toFixed(1).replace('.', ',')} %)
-              </li>
-              <li className="flex items-center gap-gutter-sm">
-                <span className="w-3 h-3 rounded-full bg-info" /> Emprunté ({empruntePct.toFixed(1).replace('.', ',')} %)
-              </li>
-              <li className="flex items-center gap-gutter-sm">
-                <span className="w-3 h-3 rounded-full bg-warning" /> Réservé ({reservePct.toFixed(1).replace('.', ',')} %)
-              </li>
-              <li className="flex items-center gap-gutter-sm">
-                <span className="w-3 h-3 rounded-full bg-outline-strong" /> Indisponible ({indisponiblePct.toFixed(1).replace('.', ',')} %)
-              </li>
-            </ul>
+          <div className="w-full">
+            <SegmentedBar
+              segments={repartitionSegments}
+              variant="tall"
+              showLabels={true}
+              showTooltip={true}
+              totalLabel="exemplaires"
+              aria-label="Répartition des exemplaires par statut"
+            />
           </div>
         </article>
       </section>
