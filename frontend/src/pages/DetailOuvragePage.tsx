@@ -124,13 +124,13 @@ export function DetailOuvragePage({
           >
             <Pencil className="w-4 h-4" aria-hidden="true" /> Modifier
           </button>}
-          <button
+          {(role === 'BIBLIOTHECAIRE' || role === 'ADHERENT') && <button
             type="button"
             onClick={() => setReserveModalOpen(true)}
             className="inline-flex items-center gap-gutter-xs px-gutter-md h-10 rounded-md bg-accent text-on-accent font-label text-label-lg hover:opacity-90"
           >
             <Bookmark className="w-4 h-4" aria-hidden="true" /> Réserver cet ouvrage
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -142,7 +142,7 @@ export function DetailOuvragePage({
         >
           <span>{message.text}</span>
           <div className="flex items-center gap-gutter-sm">
-            {message.ok && (
+            {message.ok && (role === 'BIBLIOTHECAIRE' || role === 'ADHERENT') && (
               <button type="button" onClick={onNavigateReservations} className="underline">
                 Voir les réservations
               </button>
@@ -282,7 +282,7 @@ export function DetailOuvragePage({
                     </span>
                   </td>
                   <td className="py-gutter-md px-gutter-md text-right">
-                    {role !== 'ADHERENT' && ex.statutExemplaire === 'DISPONIBLE' && ex.etat !== 'DETERIORE' ? (
+                    {role === 'BIBLIOTHECAIRE' && ex.statutExemplaire === 'DISPONIBLE' && ex.etat !== 'DETERIORE' ? (
                       <button
                         type="button"
                         onClick={() => onBorrowCopy(ex.codeBarres)}

@@ -253,7 +253,7 @@ export function Layout({
           </div>
         </div>
 
-        {isStaff && (
+        {isStaff && !isAdmin && (
           <div>
             {sectionTitle('Circulation', compact)}
             <div className="flex flex-col gap-1">
@@ -272,7 +272,7 @@ export function Layout({
 
         {isStaff && (
           <div>
-            {sectionTitle('Pilotage & Administration', compact)}
+            {sectionTitle(isAdmin ? 'Pilotage & Administration' : 'Pilotage', compact)}
             <div className="flex flex-col gap-1">
               {navItem('statistiques', 'Statistiques', ChartNoAxesCombined, undefined, undefined, compact)}
 

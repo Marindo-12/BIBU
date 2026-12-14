@@ -153,6 +153,7 @@ export interface DashboardData {
     empruntsEnCours: number
     empruntsEnRetard: number
     reservationsActives: number
+    totalAdherents: number
   }
   reservationsPrets: Array<{
     id: number

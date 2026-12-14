@@ -47,7 +47,8 @@ public class DashboardController {
             double tauxDisponibilite,
             long empruntsEnCours,
             long empruntsEnRetard,
-            long reservationsActives
+            long reservationsActives,
+            long totalAdherents
     ) {}
 
     public record ReservationPrets(
@@ -102,7 +103,8 @@ public class DashboardController {
                 List.of(StatutReservation.EN_ATTENTE, StatutReservation.DISPONIBLE));
 
         Kpis kpis = new Kpis(totalOuvrages, totalExemplaires, exemplairesDisponibles,
-                tauxDisponibilite, empruntsEnCours, empruntsEnRetard, reservationsActives);
+                tauxDisponibilite, empruntsEnCours, empruntsEnRetard, reservationsActives,
+                adherentRepository.count());
 
         // Réservations en attente de retrait (disponibles, non expirées)
         List<ReservationPrets> reservationsPrets = jdbc.sql("""

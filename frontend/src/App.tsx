@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, Outlet, useLocation, useNavigate, useParams } 
 import { Layout } from './components/Layout'
 import { ConnexionPage } from './pages/ConnexionPage'
 import { TableauDeBordPage } from './pages/TableauDeBordPage'
+import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { CataloguePage } from './pages/CataloguePage'
 import { DetailOuvragePage } from './pages/DetailOuvragePage'
 import { ExemplairesPage } from './pages/ExemplairesPage'
@@ -226,7 +227,11 @@ function ShellProvider({ children }: { children: ReactNode }) {
     return <div className="min-h-screen flex items-center justify-center">Vérification de la session…</div>
   }
 
-  const title = user ? getPageTitle((location.pathname.slice(1) || 'tableau-de-bord') as PageId) : 'Connexion'
+  const title = user
+    ? user.role === 'ADMIN' && location.pathname === '/tableau-de-bord'
+      ? 'Pilotage'
+      : getPageTitle((location.pathname.slice(1) || 'tableau-de-bord') as PageId)
+    : 'Connexion'
 
   const contextValue: ShellContextValue = {
     user,
@@ -274,16 +279,18 @@ function StaffRoutes() {
     <ProtectedRoute allowedRoles={['ADMIN', 'BIBLIOTHECAIRE']}>
       <Routes>
         <Route element={<StaffLayout />}>
-          <Route path="/tableau-de-bord" element={<TableauDeBordPage role={user!.role} onNavigate={handleNavigate} />} />
+          <Route path="/tableau-de-bord" element={user!.role === 'ADMIN'
+            ? <AdminDashboardPage onNavigate={handleNavigate} />
+            : <TableauDeBordPage onNavigate={handleNavigate} />} />
           <Route path="/catalogue" element={<CataloguePage role={user!.role} onOpenOuvrage={handleOpenOuvrage} onEditOuvrage={handleEditOuvrage} />} />
           <Route path="/detail-ouvrage/:id" element={<DetailOuvragePageRoute />} />
           <Route path="/exemplaires" element={<ExemplairesPage />} />
           <Route path="/auteurs" element={<AuteursPage role={user!.role} onVoirOuvrages={handleVoirOuvrages} />} />
-          <Route path="/emprunts-retours" element={<EmpruntsRetoursPage onRefreshShell={loadDashboard} />} />
-          <Route path="/reservations" element={<ReservationsPage onRefreshShell={loadDashboard} />} />
+          <Route path="/emprunts-retours" element={user!.role === 'BIBLIOTHECAIRE' ? <EmpruntsRetoursPage onRefreshShell={loadDashboard} /> : <Navigate to="/tableau-de-bord" replace />} />
+          <Route path="/reservations" element={user!.role === 'BIBLIOTHECAIRE' ? <ReservationsPage onRefreshShell={loadDashboard} /> : <Navigate to="/tableau-de-bord" replace />} />
           <Route path="/adherents" element={<AdherentsPage onRefreshShell={loadDashboard} />} />
           <Route path="/statistiques" element={<StatistiquesPage />} />
-          <Route path="/administration" element={<AdministrationPage />} />
+          <Route path="/administration" element={user!.role === 'ADMIN' ? <AdministrationPage /> : <Navigate to="/tableau-de-bord" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/tableau-de-bord" replace />} />
       </Routes>
