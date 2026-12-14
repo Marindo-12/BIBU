@@ -4,6 +4,7 @@ import com.example.demo.entity.RoleUtilisateur;
 import com.example.demo.entity.Utilisateur;
 import com.example.demo.security.EmailCodeException;
 import com.example.demo.security.EmailOtpService;
+import com.example.demo.security.AppareilFiableService;
 import com.example.demo.security.JwtUtil;
 import com.example.demo.repository.UtilisateurRepository;
 import jakarta.validation.Valid;
@@ -26,20 +27,24 @@ public class AuthController {
     private final JwtUtil jwtUtil;
     private final UtilisateurRepository utilisateurRepository;
     private final EmailOtpService emailOtpService;
+    private final AppareilFiableService appareilFiableService;
 
     public AuthController(AuthenticationManager authenticationManager,
                           JwtUtil jwtUtil,
                           UtilisateurRepository utilisateurRepository,
-                          EmailOtpService emailOtpService) {
+                          EmailOtpService emailOtpService,
+                          AppareilFiableService appareilFiableService) {
         this.authenticationManager = authenticationManager;
         this.jwtUtil = jwtUtil;
         this.utilisateurRepository = utilisateurRepository;
         this.emailOtpService = emailOtpService;
+        this.appareilFiableService = appareilFiableService;
     }
 
     public record LoginRequest(
             @NotBlank String identifiant,
-            @NotBlank String password
+            @NotBlank String password,
+            String trustedDeviceToken
     ) {}
 
     public record LoginResponse(
@@ -47,10 +52,11 @@ public class AuthController {
             RoleUtilisateur role,
             boolean configuration2faRequise,
             boolean verification2faRequise,
-            UserInfo utilisateur
+            UserInfo utilisateur,
+            String trustedDeviceToken
     ) {}
 
-    public record VerifyTwoFactorRequest(@NotBlank String code) {}
+    public record VerifyTwoFactorRequest(@NotBlank String code, boolean rememberDevice) {}
 
     public record UserInfo(
             Integer id,
@@ -70,13 +76,20 @@ public class AuthController {
                     new UsernamePasswordAuthenticationToken(request.identifiant(), request.password())
             );
             Utilisateur utilisateur = (Utilisateur) authentication.getPrincipal();
+            if (appareilFiableService.estFiable(utilisateur.getId(), request.trustedDeviceToken())) {
+                return ResponseEntity.ok(new LoginResponse(
+                        jwtUtil.generateAuthenticationToken(utilisateur.getIdentifiant(), utilisateur.getRole()),
+                        utilisateur.getRole(), false, false, toUserInfo(utilisateur), null
+                ));
+            }
             emailOtpService.envoyerCode(utilisateur);
             return ResponseEntity.ok(new LoginResponse(
                     jwtUtil.generatePreAuthenticationToken(utilisateur.getIdentifiant()),
                     utilisateur.getRole(),
                     false,
                     true,
-                    toUserInfo(utilisateur)
+                    toUserInfo(utilisateur),
+                    null
             ));
         } catch (EmailCodeException e) {
             return ResponseEntity.status(e.getStatus()).body(Map.of("error", e.getMessage()));
@@ -96,12 +109,15 @@ public class AuthController {
         } catch (EmailCodeException e) {
             return ResponseEntity.status(e.getStatus()).body(Map.of("error", e.getMessage()));
         }
+        String trustedDeviceToken = request.rememberDevice()
+                ? appareilFiableService.memoriser(utilisateur.getId()) : null;
         return ResponseEntity.ok(new LoginResponse(
                 jwtUtil.generateAuthenticationToken(utilisateur.getIdentifiant(), utilisateur.getRole()),
                 utilisateur.getRole(),
                 false,
                 false,
-                toUserInfo(utilisateur)
+                toUserInfo(utilisateur),
+                trustedDeviceToken
         ));
     }
 

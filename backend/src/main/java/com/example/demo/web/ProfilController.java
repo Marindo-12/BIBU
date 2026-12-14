@@ -3,6 +3,7 @@ package com.example.demo.web;
 import com.example.demo.entity.Adherent;
 import com.example.demo.entity.Utilisateur;
 import com.example.demo.repository.UtilisateurRepository;
+import com.example.demo.security.AppareilFiableService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -25,6 +26,7 @@ public class ProfilController {
     private final UtilisateurRepository utilisateurs;
     private final PasswordEncoder passwordEncoder;
     private final JdbcClient jdbc;
+    private final AppareilFiableService appareilFiableService;
 
     public record ProfilDTO(Integer id, String identifiant, String nom, String prenom, String email,
                             String role, Integer adherentId, String numeroInscription,
@@ -87,6 +89,7 @@ public class ProfilController {
         }
         user.setMotDePasseHash(passwordEncoder.encode(request.nouveauMotDePasse()));
         utilisateurs.save(user);
+        appareilFiableService.revoquerTous(user.getId());
         return Map.of("message", "Mot de passe modifié avec succès.");
     }
 

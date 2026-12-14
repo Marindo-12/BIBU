@@ -2,6 +2,7 @@ import type { SessionUser } from './types'
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 const TOKEN_KEY = 'bibu_token'
+const TRUSTED_DEVICE_KEY = 'bibu_trusted_device'
 
 export function resolveApiAssetUrl(url: string | null | undefined): string {
   if (!url) return ''
@@ -30,6 +31,7 @@ export interface AuthResponse {
   role: SessionUser['role']
   configuration2faRequise: boolean
   verification2faRequise: boolean
+  trustedDeviceToken: string | null
   utilisateur: {
     id: number
     identifiant: string
@@ -124,9 +126,10 @@ export function apiDelete<T = void>(url: string): Promise<T> {
 export async function apiLogin(identifiant: string, password: string): Promise<AuthResponse> {
   const result = await request<AuthResponse>('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ identifiant, password }),
+    body: JSON.stringify({ identifiant, password, trustedDeviceToken: localStorage.getItem(TRUSTED_DEVICE_KEY) }),
   }, false)
   localStorage.setItem(TOKEN_KEY, result.token)
+  if (result.verification2faRequise) localStorage.removeItem(TRUSTED_DEVICE_KEY)
   return result
 }
 
@@ -134,9 +137,10 @@ export async function apiResendTwoFactorCode(): Promise<void> {
   await apiPost<{ message: string }>('/api/auth/resend-2fa')
 }
 
-export async function apiVerifyTwoFactor(code: string): Promise<SessionUser> {
-  const result = await apiPost<AuthResponse>('/api/auth/verify-2fa', { code })
+export async function apiVerifyTwoFactor(code: string, rememberDevice: boolean): Promise<SessionUser> {
+  const result = await apiPost<AuthResponse>('/api/auth/verify-2fa', { code, rememberDevice })
   localStorage.setItem(TOKEN_KEY, result.token)
+  if (result.trustedDeviceToken) localStorage.setItem(TRUSTED_DEVICE_KEY, result.trustedDeviceToken)
   return toSessionUser(result)
 }
 

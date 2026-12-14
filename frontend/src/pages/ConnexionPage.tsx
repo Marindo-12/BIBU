@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ClipboardEvent, type 
 
 import {
   apiLogin,
+  apiGetCurrentUser,
   apiResendTwoFactorCode,
   apiVerifyTwoFactor,
   clearAccessToken,
@@ -49,6 +50,7 @@ export function ConnexionPage({ onLogin }: ConnexionPageProps) {
   const [identifiant, setIdentifiant] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
+  const [rememberDevice, setRememberDevice] = useState(true)
 
   const [phase, setPhase] = useState<'credentials' | 'verify'>('credentials')
   const [destination, setDestination] = useState('')
@@ -79,6 +81,10 @@ export function ConnexionPage({ onLogin }: ConnexionPageProps) {
 
     try {
       const response = await apiLogin(identifiant, password)
+      if (!response.verification2faRequise) {
+        onLogin(await apiGetCurrentUser())
+        return
+      }
       setDestination(response.utilisateur.email ?? '')
       setCode('')
       setResendCooldown(30)
@@ -143,7 +149,7 @@ export function ConnexionPage({ onLogin }: ConnexionPageProps) {
     setError(null)
 
     try {
-      const user = await apiVerifyTwoFactor(code)
+      const user = await apiVerifyTwoFactor(code, rememberDevice)
       onLogin(user)
     } catch (err) {
       setError((err as Error).message || 'Code de vérification invalide.')
@@ -282,6 +288,10 @@ export function ConnexionPage({ onLogin }: ConnexionPageProps) {
               </div>
 
               <form onSubmit={handleVerify} className="flex flex-col gap-4">
+                <label className="flex items-start gap-2 text-sm text-on-neutral-soft">
+                  <input type="checkbox" checked={rememberDevice} onChange={e => setRememberDevice(e.target.checked)} className="mt-1 h-4 w-4 accent-primary" />
+                  <span>Faire confiance à cet appareil pendant 30 jours</span>
+                </label>
                 <div className="flex justify-center gap-2" dir="ltr">
                   {Array.from({ length: OTP_LENGTH }, (_, index) => (
                     <input
