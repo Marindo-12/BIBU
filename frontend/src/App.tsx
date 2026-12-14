@@ -14,6 +14,7 @@ import { AdherentsPage } from './pages/AdherentsPage'
 import { StatistiquesPage } from './pages/StatistiquesPage'
 import { AdministrationPage } from './pages/AdministrationPage'
 import { EspaceAdherentPage } from './pages/EspaceAdherentPage'
+import { ProfilPage } from './pages/ProfilPage'
 import { apiGet, apiGetCurrentUser, apiLogout, clearAccessToken } from './api'
 import type { PageId, SessionUser, DashboardData } from './types'
 
@@ -29,6 +30,7 @@ const PAGE_PATHS: Record<PageId, string> = {
   statistiques: '/statistiques',
   administration: '/administration',
   'portail-adherent': '/portail-adherent',
+  profil: '/profil',
   connexion: '/connexion',
 }
 
@@ -74,6 +76,7 @@ function getPageTitle(page: PageId): string {
     statistiques: 'Statistiques',
     administration: 'Administration',
     'portail-adherent': 'Mon espace',
+    profil: 'Mon profil',
     connexion: 'Connexion',
   }
   return titles[page] || 'Bibliothèque'
@@ -164,6 +167,12 @@ function ShellProvider({ children }: { children: ReactNode }) {
         console.error('Impossible de restaurer la session :', error)
       })
       .finally(() => setAuthLoading(false))
+  }, [])
+
+  useEffect(() => {
+    const refreshProfile = () => apiGetCurrentUser().then(setUser).catch((error: Error) => console.error('Impossible de rafraîchir le profil :', error))
+    window.addEventListener('bibu:profile-updated', refreshProfile)
+    return () => window.removeEventListener('bibu:profile-updated', refreshProfile)
   }, [])
 
   useEffect(() => {
@@ -291,6 +300,7 @@ function StaffRoutes() {
           <Route path="/adherents" element={<AdherentsPage onRefreshShell={loadDashboard} />} />
           <Route path="/statistiques" element={<StatistiquesPage />} />
           <Route path="/administration" element={user!.role === 'ADMIN' ? <AdministrationPage /> : <Navigate to="/tableau-de-bord" replace />} />
+          <Route path="/profil" element={<ProfilPage role={user!.role} />} />
         </Route>
         <Route path="*" element={<Navigate to="/tableau-de-bord" replace />} />
       </Routes>
@@ -309,6 +319,7 @@ function AdherentRoutes() {
           <Route path="/detail-ouvrage/:id" element={<DetailOuvragePageRoute />} />
           <Route path="/auteurs" element={<AuteursPage role={user!.role} onVoirOuvrages={handleVoirOuvrages} />} />
           <Route path="/portail-adherent" element={<EspaceAdherentPage />} />
+          <Route path="/profil" element={<ProfilPage role={user!.role} />} />
         </Route>
         <Route path="*" element={<Navigate to="/portail-adherent" replace />} />
       </Routes>

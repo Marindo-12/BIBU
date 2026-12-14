@@ -11,6 +11,7 @@ export type PageId =
   | 'statistiques'
   | 'administration'
   | 'portail-adherent'
+  | 'profil'
 
 export interface SessionUser {
   role: 'BIBLIOTHECAIRE' | 'ADMIN' | 'ADHERENT'
@@ -18,6 +19,23 @@ export interface SessionUser {
   initiales: string
   titre: string
   adherentId: number | null
+}
+
+export interface ProfilUtilisateur {
+  id: number
+  identifiant: string
+  nom: string
+  prenom: string
+  email: string | null
+  role: SessionUser['role']
+  adherentId: number | null
+  numeroInscription: string | null
+  categorie: string
+  statutAdherent: string | null
+  telephone: string | null
+  adresse: string | null
+  alertesRetards: boolean
+  alertesReservations: boolean
 }
 
 export interface AuteurLink {

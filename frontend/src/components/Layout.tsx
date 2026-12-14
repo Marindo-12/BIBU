@@ -1,5 +1,5 @@
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   ArrowLeftRight,
@@ -21,7 +21,8 @@ import {
   X,
 } from 'lucide-react'
 
-import type { PageId, SessionUser } from '../types'
+import type { PageId, PortailAdherentData, SessionUser } from '../types'
+import { apiGet } from '../api'
 
 interface LayoutProps {
   title: string
@@ -49,6 +50,7 @@ const PATH_TO_PAGE: Record<string, PageId> = {
   '/statistiques': 'statistiques',
   '/administration': 'administration',
   '/portail-adherent': 'portail-adherent',
+  '/profil': 'profil',
   '/connexion': 'connexion',
 }
 
@@ -68,6 +70,8 @@ export function Layout({
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
+  const [notificationPrefs, setNotificationPrefs] = useState({ alertesRetards: true, alertesReservations: true })
+  const [memberAlerts, setMemberAlerts] = useState({ retards: 0, reservations: 0 })
 
   const navigate = useNavigate()
   const location = useLocation()
@@ -75,6 +79,28 @@ export function Layout({
 
   const isStaff = user.role !== 'ADHERENT'
   const isAdmin = user.role === 'ADMIN'
+  const notificationCount = isStaff
+    ? (notificationPrefs.alertesRetards ? overdueCount : 0) + (notificationPrefs.alertesReservations ? reservationsCount : 0)
+    : (notificationPrefs.alertesRetards ? memberAlerts.retards : 0) + (notificationPrefs.alertesReservations ? memberAlerts.reservations : 0)
+
+  useEffect(() => {
+    const loadPreferences = () => apiGet<{ alertesRetards: boolean; alertesReservations: boolean }>('/api/profil')
+      .then(prefs => setNotificationPrefs(prefs))
+      .catch(() => {})
+    loadPreferences()
+    window.addEventListener('bibu:profile-updated', loadPreferences)
+    return () => window.removeEventListener('bibu:profile-updated', loadPreferences)
+  }, [])
+
+  useEffect(() => {
+    if (user.role !== 'ADHERENT') return
+    apiGet<PortailAdherentData>('/api/portail')
+      .then(data => setMemberAlerts({
+        retards: data.mesEmprunts.filter(emprunt => emprunt.estEnRetard).length,
+        reservations: data.mesReservations.filter(reservation => reservation.statutReservation === 'DISPONIBLE').length,
+      }))
+      .catch(() => setMemberAlerts({ retards: 0, reservations: 0 }))
+  }, [user.role, location.pathname])
 
   const sidebarWidth = collapsed ? 'w-[76px]' : 'w-[260px]'
 
@@ -91,6 +117,7 @@ export function Layout({
       statistiques: '/statistiques',
       administration: '/administration',
       'portail-adherent': '/portail-adherent',
+      profil: '/profil',
       connexion: '/connexion',
     }
     navigate(pathMap[page])
@@ -292,6 +319,8 @@ export function Layout({
         {!isStaff &&
           navItem('portail-adherent', 'Mon espace', CircleUserRound, undefined, undefined, compact)}
 
+        {navItem('profil', 'Mon profil', CircleUserRound, undefined, undefined, compact)}
+
         <button
           type="button"
           title={compact ? 'Déconnexion' : undefined}
@@ -491,7 +520,7 @@ export function Layout({
               )}
 
               {/* Notifications */}
-              {isStaff && (
+              {(
                 <div className="relative">
                   <button
                     type="button"
@@ -508,7 +537,7 @@ export function Layout({
                   >
                     <Bell size={18} />
 
-                    {(overdueCount + reservationsCount) > 0 && (
+                    {notificationCount > 0 && (
                       <span className="
                         absolute -top-1 -right-1
                         min-w-[17px] h-[17px] px-1
@@ -517,7 +546,7 @@ export function Layout({
                         flex items-center justify-center
                         ring-2 ring-surface
                       ">
-                        {overdueCount + reservationsCount}
+                        {notificationCount}
                       </span>
                     )}
                   </button>
@@ -562,7 +591,7 @@ export function Layout({
                         </div>
 
                         <div className="flex flex-col gap-2">
-                          <button
+                          {isStaff && notificationPrefs.alertesRetards && <button
                             type="button"
                             onClick={() => handleNavigate('emprunts-retours')}
                             className="
@@ -582,9 +611,9 @@ export function Layout({
                                 Vérifier les relances et retours.
                               </p>
                             </div>
-                          </button>
+                          </button>}
 
-                          <button
+                          {isStaff && notificationPrefs.alertesReservations && <button
                             type="button"
                             onClick={() => handleNavigate('reservations')}
                             className="
@@ -604,7 +633,12 @@ export function Layout({
                                 Consulter la file FIFO.
                               </p>
                             </div>
-                          </button>
+                          </button>}
+                          {!isStaff && notificationPrefs.alertesRetards && memberAlerts.retards > 0 && <button type="button" onClick={() => handleNavigate('portail-adherent')} className="rounded-xl bg-danger-soft p-3 text-left text-xs font-semibold text-on-danger-soft">{memberAlerts.retards} prêt(s) en retard · Voir mon espace</button>}
+                          {!isStaff && notificationPrefs.alertesReservations && memberAlerts.reservations > 0 && <button type="button" onClick={() => handleNavigate('portail-adherent')} className="rounded-xl bg-accent-soft p-3 text-left text-xs font-semibold text-on-accent-soft">{memberAlerts.reservations} réservation(s) prête(s) à retirer · Voir mon espace</button>}
+                          {notificationCount === 0 && (
+                            <p className="rounded-xl bg-background p-3 text-xs text-on-neutral-soft">{notificationPrefs.alertesRetards || notificationPrefs.alertesReservations ? 'Aucune nouvelle alerte pour le moment.' : 'Les alertes de prêts et de réservations sont désactivées dans votre profil.'}</p>
+                          )}
                         </div>
                       </div>
                     </>
