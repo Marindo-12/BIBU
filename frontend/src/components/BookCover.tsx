@@ -1,14 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BookOpen } from 'lucide-react'
+import { resolveApiAssetUrl } from '../api'
 
 interface BookCoverProps {
-  src: string
+  src?: string | null
   alt: string
   className?: string
 }
 
 export function BookCover({ src, alt, className = '' }: BookCoverProps) {
   const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [src])
 
   if (!src || failed) {
     return (
@@ -21,5 +23,5 @@ export function BookCover({ src, alt, className = '' }: BookCoverProps) {
     )
   }
 
-  return <img src={src} alt={alt} onError={() => setFailed(true)} className={className} />
+  return <img src={resolveApiAssetUrl(src)} alt={alt} onError={() => setFailed(true)} className={className} />
 }

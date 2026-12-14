@@ -93,7 +93,8 @@ public class CatalogueController {
             @Size(max = 2000) String resume,
             @Size(max = 100) String domaine,
             @Size(max = 30) String classification,
-            Integer idAuteur
+            Integer idAuteur,
+            String couvertureUrl
     ) {}
 
     public record UpdateOuvrageRequest(
@@ -106,7 +107,8 @@ public class CatalogueController {
             String editeur,
             String resume,
             String domaine,
-            String classification
+            String classification,
+            String couvertureUrl
     ) {}
 
     @PostMapping("/import")
@@ -128,7 +130,7 @@ public class CatalogueController {
         return jdbc.sql("""
                 SELECT o.id_ouvrage, o.isbn, o.titre, o.sous_titre, o.edition,
                        o.annee_publication, o.langue, o.editeur, o.resume, o.domaine,
-                       o.classification,
+                       o.classification, o.couverture_url,
                        COUNT(e.id_exemplaire) AS total,
                        COALESCE(SUM(e.statut_exemplaire = 'DISPONIBLE' AND e.etat <> 'DETERIORE'), 0) AS disponibles,
                        GROUP_CONCAT(CASE
@@ -141,7 +143,7 @@ public class CatalogueController {
                 LEFT JOIN exemplaire e ON e.id_ouvrage = o.id_ouvrage
                 GROUP BY o.id_ouvrage, o.isbn, o.titre, o.sous_titre, o.edition,
                          o.annee_publication, o.langue, o.editeur, o.resume, o.domaine,
-                         o.classification
+                         o.classification, o.couverture_url
                 ORDER BY o.titre
                 """)
                 .query((rs, i) -> {
@@ -161,7 +163,7 @@ public class CatalogueController {
                             rs.getString("resume"),
                             rs.getString("domaine"),
                             rs.getString("classification"),
-                            null,
+                            rs.getString("couverture_url"),
                             total,
                             disponibles,
                             total == 0 ? 0 : (double) disponibles / total * 100,
@@ -223,6 +225,7 @@ public class CatalogueController {
         appliquer(ouvrage, request.isbn(), request.titre(), request.sousTitre(), request.edition(),
                 request.anneePublication(), request.langue(), request.editeur(), request.resume(),
                 request.domaine(), request.classification());
+        ouvrage.setCouvertureUrl(request.couvertureUrl());
         Ouvrage saved = ouvrageRepository.save(ouvrage);
         if (request.idAuteur() != null) {
             Auteur auteur = auteurRepository.findById(request.idAuteur())
@@ -246,6 +249,7 @@ public class CatalogueController {
         appliquer(ouvrage, request.isbn(), request.titre(), request.sousTitre(), request.edition(),
                 request.anneePublication(), request.langue(), request.editeur(), request.resume(),
                 request.domaine(), request.classification());
+        if (request.couvertureUrl() != null) ouvrage.setCouvertureUrl(request.couvertureUrl());
         ouvrageRepository.save(ouvrage);
         return lister().stream().filter(item -> item.id().equals(id)).findFirst().orElseThrow();
     }

@@ -41,6 +41,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/ouvrages/couvertures/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/verify-2fa").hasRole("PREAUTH")
                         .requestMatchers(HttpMethod.POST, "/api/auth/resend-2fa").hasRole("PREAUTH")
                         .requestMatchers(HttpMethod.GET, "/api/2fa/status").hasAnyRole("ADMIN", "BIBLIOTHECAIRE", "ADHERENT")

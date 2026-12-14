@@ -15,8 +15,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { apiDelete, apiGet, apiPost } from '../api'
+import { apiDelete, apiGet, apiPost, apiUploadCover, resolveApiAssetUrl } from '../api'
 import { BookCover } from '../components/BookCover'
+import { CoverUploadField } from '../components/CoverUploadField'
 import type { BookshelfBook } from '../components/ui/beui-bookshelf'
 import { ImportOuvragesModal } from '../components/ImportOuvragesModal'
 import type { Auteur, Ouvrage, SessionUser } from '../types'
@@ -43,7 +44,7 @@ function toShelfBook(ouvrage: Ouvrage): BookshelfBook {
     title: ouvrage.titre,
     author: author || undefined,
     color: SHELF_COLORS[colorIndex],
-    coverImage: ouvrage.couvertureUrl || undefined,
+    coverImage: ouvrage.couvertureUrl ? resolveApiAssetUrl(ouvrage.couvertureUrl) : undefined,
     thickness: 34 + (ouvrage.id % 5) * 4,
   }
 }
@@ -73,6 +74,7 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
   const [newDomaine, setNewDomaine] = useState('')
   const [newLangue, setNewLangue] = useState('Français')
   const [idAuteur, setIdAuteur] = useState('')
+  const [coverFile, setCoverFile] = useState<File | null>(null)
 
   const load = useCallback(() => {
     Promise.all([
@@ -127,6 +129,7 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
     e.preventDefault()
     setError(null)
     try {
+      const couvertureUrl = coverFile ? (await apiUploadCover(coverFile)).url : null
       await apiPost('/api/ouvrages', {
         titre,
         isbn,
@@ -134,12 +137,14 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
         domaine: newDomaine,
         langue: newLangue,
         idAuteur: idAuteur ? Number(idAuteur) : undefined,
+        couvertureUrl,
       })
       setTitre('')
       setIsbn('')
       setClassification('')
       setNewDomaine('')
       setIdAuteur('')
+      setCoverFile(null)
       setModalOpen(false)
       refresh()
     } catch (err) {
@@ -661,6 +666,7 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
               </button>
             </header>
             <form className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md" onSubmit={createOuvrage}>
+              <div className="sm:col-span-2"><CoverUploadField file={coverFile} title={titre || 'Nouvel ouvrage'} onChange={setCoverFile} /></div>
               <label className="sm:col-span-2 flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md text-on-surface">Titre principal *</span>
                 <input

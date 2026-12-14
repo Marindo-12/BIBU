@@ -39,7 +39,7 @@ export interface Ouvrage {
   resume: string
   domaine: string
   classification: string
-  couvertureUrl: string
+  couvertureUrl: string | null
   total: number
   disponibles: number
   tauxDisponibilite: number

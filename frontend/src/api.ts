@@ -3,6 +3,12 @@ import type { SessionUser } from './types'
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 const TOKEN_KEY = 'bibu_token'
 
+export function resolveApiAssetUrl(url: string | null | undefined): string {
+  if (!url) return ''
+  if (/^(https?:|data:|blob:)/i.test(url)) return url
+  return `${BASE_URL}${url}`
+}
+
 export class ApiError extends Error {
   readonly status: number
   readonly details: string[]
@@ -46,7 +52,7 @@ export function clearAccessToken(): void {
 
 async function request<T>(url: string, options: RequestInit = {}, authenticate = true): Promise<T> {
   const headers = new Headers(options.headers)
-  if (options.body && !headers.has('Content-Type')) {
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
   const token = authenticate ? getAccessToken() : null
@@ -92,6 +98,12 @@ export function apiPost<T>(url: string, body?: unknown): Promise<T> {
     method: 'POST',
     body: body === undefined ? undefined : JSON.stringify(body),
   }, url !== '/api/auth/login')
+}
+
+export function apiUploadCover(file: File): Promise<{ url: string }> {
+  const form = new FormData()
+  form.append('file', file)
+  return request<{ url: string }>('/api/ouvrages/couvertures', { method: 'POST', body: form })
 }
 
 export function apiPut<T>(url: string, body: unknown): Promise<T> {

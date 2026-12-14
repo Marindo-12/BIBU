@@ -1,0 +1,1 @@
+ALTER TABLE ouvrage ADD COLUMN couverture_url VARCHAR(500) NULL;

@@ -35,4 +35,7 @@ public class Ouvrage {
 
     private String classification;
 
+    @Column(name = "couverture_url", length = 500)
+    private String couvertureUrl;
+
 }

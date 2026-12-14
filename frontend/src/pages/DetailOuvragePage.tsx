@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, Bookmark, Pencil, Plus, X } from 'lucide-react'
-import { apiGet, apiPost, apiPut } from '../api'
+import { apiGet, apiPost, apiPut, apiUploadCover } from '../api'
 import { BookCover } from '../components/BookCover'
+import { CoverUploadField } from '../components/CoverUploadField'
 import type { Adherent, OuvrageDetail, SessionUser } from '../types'
 
 interface DetailOuvragePageProps {
@@ -43,6 +44,7 @@ export function DetailOuvragePage({
   const [editTitre, setEditTitre] = useState('')
   const [editSousTitre, setEditSousTitre] = useState('')
   const [editResume, setEditResume] = useState('')
+  const [editCoverFile, setEditCoverFile] = useState<File | null>(null)
 
   const load = useCallback(() => {
     const ouvrageRequest = apiGet<OuvrageDetail>(`/api/ouvrages/${ouvrageId}`)
@@ -88,11 +90,14 @@ export function DetailOuvragePage({
   async function handleUpdate(e: FormEvent) {
     e.preventDefault()
     try {
+      const couvertureUrl = editCoverFile ? (await apiUploadCover(editCoverFile)).url : ouvrage?.couvertureUrl
       await apiPut(`/api/ouvrages/${ouvrageId}`, {
         titre: editTitre,
         sousTitre: editSousTitre,
         resume: editResume,
+        couvertureUrl,
       })
+      setEditCoverFile(null)
       setEditModalOpen(false)
       setMessage({ ok: true, text: 'Fiche ouvrage mise à jour.' })
       load()
@@ -371,6 +376,7 @@ export function DetailOuvragePage({
               </button>
             </header>
             <form className="flex flex-col gap-gutter-md" onSubmit={handleUpdate}>
+              <CoverUploadField file={editCoverFile} currentUrl={ouvrage.couvertureUrl} title={editTitre} onChange={setEditCoverFile} />
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md">Titre *</span>
                 <input type="text" required value={editTitre} onChange={(e) => setEditTitre(e.target.value)} className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong" />
