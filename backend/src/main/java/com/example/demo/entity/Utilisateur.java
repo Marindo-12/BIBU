@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.security.core.GrantedAuthority;
@@ -20,6 +21,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.EnumSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "utilisateur")
@@ -69,9 +72,15 @@ public class Utilisateur implements UserDetails {
     @Column(nullable = false)
     private boolean actif = true;
 
+    @Transient
+    private Set<PrivilegeUtilisateur> privileges = EnumSet.noneOf(PrivilegeUtilisateur.class);
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
+        List<SimpleGrantedAuthority> authorities = new java.util.ArrayList<>();
+        authorities.add(new SimpleGrantedAuthority("ROLE_" + role.name()));
+        privileges.forEach(privilege -> authorities.add(new SimpleGrantedAuthority("PERM_" + privilege.name())));
+        return authorities;
     }
 
     @Override

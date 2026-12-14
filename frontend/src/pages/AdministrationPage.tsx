@@ -1,9 +1,22 @@
 import { useState, useEffect } from 'react'
 import { apiGet, apiPost, apiPut, apiPatch } from '../api'
-import type { Parametre, CategorieProfil, ComptePersonnel } from '../types'
+import type { Parametre, CategorieProfil, ComptePersonnel, PrivilegeCode } from '../types'
 
-export function AdministrationPage() {
-  const [activeTab, setActiveTab] = useState<'parametres' | 'categories' | 'comptes'>('parametres')
+const PRIVILEGES: Array<{ code: PrivilegeCode; label: string }> = [
+  { code: 'VOIR_TABLEAU', label: 'Tableau de bord' },
+  { code: 'GERER_CATALOGUE', label: 'Catalogue, exemplaires et auteurs' },
+  { code: 'GERER_CIRCULATION', label: 'Emprunts et réservations' },
+  { code: 'GERER_ADHERENTS', label: 'Gestion des adhérents' },
+  { code: 'VOIR_STATISTIQUES', label: 'Statistiques' },
+  { code: 'GERER_CONFIGURATION', label: 'Paramètres et catégories' },
+  { code: 'GERER_COMPTES', label: 'Comptes et privilèges' },
+]
+const PRIVILEGES_BIBLIOTHECAIRE: PrivilegeCode[] = ['VOIR_TABLEAU', 'GERER_CATALOGUE', 'GERER_CIRCULATION', 'GERER_ADHERENTS', 'VOIR_STATISTIQUES']
+
+export function AdministrationPage({ privileges }: { privileges: PrivilegeCode[] }) {
+  const peutConfigurer = privileges.includes('GERER_CONFIGURATION')
+  const peutGererComptes = privileges.includes('GERER_COMPTES')
+  const [activeTab, setActiveTab] = useState<'parametres' | 'categories' | 'comptes'>(() => peutConfigurer ? 'parametres' : 'comptes')
   const [parametres, setParametres] = useState<Parametre[]>([])
   const [categories, setCategories] = useState<CategorieProfil[]>([])
   const [comptes, setComptes] = useState<ComptePersonnel[]>([])
@@ -17,6 +30,7 @@ export function AdministrationPage() {
     prenom: '',
     email: '',
     role: 'BIBLIOTHECAIRE' as ComptePersonnel['role'],
+    privileges: PRIVILEGES_BIBLIOTHECAIRE,
   })
 
   // Load data
@@ -34,21 +48,55 @@ export function AdministrationPage() {
   }
 
   useEffect(() => {
-    loadParametres()
-    loadCategories()
-    loadComptes()
-  }, [])
+    if (peutConfigurer) {
+      loadParametres()
+      loadCategories()
+    }
+    if (peutGererComptes) loadComptes()
+  }, [peutConfigurer, peutGererComptes])
+
+  useEffect(() => {
+    if (activeTab === 'comptes' && !peutGererComptes) setActiveTab(peutConfigurer ? 'parametres' : 'categories')
+    else if (activeTab !== 'comptes' && !peutConfigurer && peutGererComptes) setActiveTab('comptes')
+  }, [activeTab, peutConfigurer, peutGererComptes])
 
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault()
     setAccountError(null)
     try {
       await apiPost<ComptePersonnel>('/api/admin/utilisateurs', newAccount)
-      setNewAccount({ identifiant: '', motDePasse: '', nom: '', prenom: '', email: '', role: 'BIBLIOTHECAIRE' })
+      setNewAccount({ identifiant: '', motDePasse: '', nom: '', prenom: '', email: '', role: 'BIBLIOTHECAIRE', privileges: PRIVILEGES_BIBLIOTHECAIRE })
       await loadComptes()
     } catch (error) {
       setAccountError((error as Error).message)
     }
+  }
+
+  const updateNewPrivilege = (privilege: PrivilegeCode, enabled: boolean) => setNewAccount(current => ({
+    ...current,
+    privileges: enabled ? [...new Set([...current.privileges, privilege])] : current.privileges.filter(item => item !== privilege),
+  }))
+
+  const updateAccountPrivilege = (accountId: number, privilege: PrivilegeCode, enabled: boolean) => setComptes(current => current.map(account => account.id !== accountId ? account : {
+    ...account,
+    privileges: enabled ? [...new Set([...account.privileges, privilege])] : account.privileges.filter(item => item !== privilege),
+  }))
+
+  const saveAccountPrivileges = async (account: ComptePersonnel) => {
+    setAccountError(null)
+    try {
+      await apiPut(`/api/admin/utilisateurs/${account.id}/privileges`, { privileges: account.privileges })
+      await loadComptes()
+      window.dispatchEvent(new Event('bibu:profile-updated'))
+    } catch (error) { setAccountError((error as Error).message) }
+  }
+
+  const toggleAccountActive = async (account: ComptePersonnel) => {
+    setAccountError(null)
+    try {
+      await apiPatch(`/api/admin/utilisateurs/${account.id}/actif`, { actif: !account.actif })
+      await loadComptes()
+    } catch (error) { setAccountError((error as Error).message) }
   }
 
   // Save parameter
@@ -96,33 +144,33 @@ export function AdministrationPage() {
       </div>
 
       <div className="flex flex-wrap gap-gutter-sm" role="tablist">
-        <button
+        {peutConfigurer && <button
           role="tab"
           aria-selected={activeTab === 'parametres'}
           onClick={() => setActiveTab('parametres')}
           className={`px-gutter-md py-gutter-sm rounded-DEFAULT font-label text-label-md ${activeTab === 'parametres' ? 'bg-primary text-on-primary' : 'bg-surface-container-low hover:bg-surface-container'}`}
         >
           Paramètres système
-        </button>
-        <button
+        </button>}
+        {peutConfigurer && <button
           role="tab"
           aria-selected={activeTab === 'categories'}
           onClick={() => setActiveTab('categories')}
           className={`px-gutter-md py-gutter-sm rounded-DEFAULT font-label text-label-md ${activeTab === 'categories' ? 'bg-primary text-on-primary' : 'bg-surface-container-low hover:bg-surface-container'}`}
         >
           Catégories de profils
-        </button>
-        <button
+        </button>}
+        {peutGererComptes && <button
           role="tab"
           aria-selected={activeTab === 'comptes'}
           onClick={() => setActiveTab('comptes')}
           className={`px-gutter-md py-gutter-sm rounded-DEFAULT font-label text-label-md ${activeTab === 'comptes' ? 'bg-primary text-on-primary' : 'bg-surface-container-low hover:bg-surface-container'}`}
         >
           Comptes &amp; rôles
-        </button>
+        </button>}
       </div>
 
-      {activeTab === 'parametres' && (
+      {activeTab === 'parametres' && peutConfigurer && (
         <section className="bg-surface border border-outline rounded-md overflow-hidden shadow-sm">
           <header className="px-gutter-lg py-gutter-md border-b border-outline flex items-center justify-between">
             <h2 className="font-headline text-headline-sm text-primary">Configuration globale</h2>
@@ -186,7 +234,7 @@ export function AdministrationPage() {
         </section>
       )}
 
-      {activeTab === 'categories' && (
+      {activeTab === 'categories' && peutConfigurer && (
         <>
           <section className="bg-surface border border-outline rounded-md p-gutter-lg shadow-sm mb-gutter-lg">
             <h2 className="font-headline text-headline-sm text-primary mb-gutter-md">Ajouter une catégorie</h2>
@@ -278,12 +326,12 @@ export function AdministrationPage() {
         </>
       )}
 
-      {activeTab === 'comptes' && (
+      {activeTab === 'comptes' && peutGererComptes && (
         <>
           <section className="bg-surface border border-outline rounded-md p-gutter-lg shadow-sm">
             <h2 className="font-headline text-headline-sm text-primary mb-gutter-md">Créer un compte de personnel</h2>
             <p className="font-body text-body-md text-on-neutral-soft mb-gutter-md">
-              Un code de vérification sera envoyé à cette adresse à chaque connexion.
+              Les autorisations sont attribuées séparément pour chaque espace de travail.
             </p>
             {accountError && <p role="alert" className="mb-gutter-md text-danger">{accountError}</p>}
             <form className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md" onSubmit={handleCreateAccount}>
@@ -297,7 +345,10 @@ export function AdministrationPage() {
               </label>
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-sm">Rôle *</span>
-                <select value={newAccount.role} onChange={(e) => setNewAccount({ ...newAccount, role: e.target.value as ComptePersonnel['role'] })} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline bg-surface">
+                <select value={newAccount.role} onChange={(e) => {
+                  const role = e.target.value as ComptePersonnel['role']
+                  setNewAccount({ ...newAccount, role, privileges: role === 'ADMIN' ? PRIVILEGES.map(item => item.code) : PRIVILEGES_BIBLIOTHECAIRE })
+                }} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline bg-surface">
                   <option value="BIBLIOTHECAIRE">Bibliothécaire</option>
                   <option value="ADMIN">Administrateur</option>
                 </select>
@@ -314,6 +365,15 @@ export function AdministrationPage() {
                 <span className="font-label text-label-sm">Email *</span>
                 <input required type="email" value={newAccount.email} onChange={(e) => setNewAccount({ ...newAccount, email: e.target.value })} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline" />
               </label>
+              <fieldset className="sm:col-span-2 lg:col-span-3 rounded-DEFAULT border border-outline p-gutter-md">
+                <legend className="px-1 font-label text-label-sm font-semibold">Privilèges attribués</legend>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {PRIVILEGES.map(privilege => <label key={privilege.code} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" disabled={newAccount.role !== 'ADMIN' && privilege.code === 'GERER_COMPTES'} checked={newAccount.privileges.includes(privilege.code)} onChange={event => updateNewPrivilege(privilege.code, event.target.checked)} className="accent-primary" />
+                    {privilege.label}
+                  </label>)}
+                </div>
+              </fieldset>
               <button type="submit" className="sm:col-span-2 lg:col-span-3 justify-self-start px-gutter-md h-10 rounded-md bg-primary text-on-primary font-label">
                 Créer le compte
               </button>
@@ -329,9 +389,20 @@ export function AdministrationPage() {
             ) : (
               <ul className="divide-y divide-outline">
                 {comptes.map((compte) => (
-                  <li key={compte.id} className="px-gutter-lg py-gutter-md flex justify-between gap-gutter-md">
-                    <span>{compte.prenom} {compte.nom} · {compte.identifiant}</span>
-                    <span className="text-on-neutral-soft">{compte.role} · code 2FA e-mail requis</span>
+                  <li key={compte.id} className="px-gutter-lg py-gutter-md">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <span className="font-semibold">{compte.prenom} {compte.nom} · {compte.identifiant} <span className="font-normal text-on-neutral-soft">({compte.role})</span></span>
+                      <button onClick={() => toggleAccountActive(compte)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${compte.actif ? 'bg-emerald-50 text-emerald-800' : 'bg-danger-soft text-on-danger-soft'}`}>
+                        {compte.actif ? 'Compte actif · désactiver' : 'Compte désactivé · activer'}
+                      </button>
+                    </div>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {PRIVILEGES.map(privilege => <label key={privilege.code} className="flex items-center gap-2 text-sm text-on-surface-variant">
+                        <input type="checkbox" disabled={compte.role !== 'ADMIN' && privilege.code === 'GERER_COMPTES'} checked={compte.privileges.includes(privilege.code)} onChange={event => updateAccountPrivilege(compte.id, privilege.code, event.target.checked)} className="accent-primary" />
+                        {privilege.label}
+                      </label>)}
+                    </div>
+                    <button onClick={() => saveAccountPrivileges(compte)} className="mt-3 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white">Enregistrer les privilèges</button>
                   </li>
                 ))}
               </ul>

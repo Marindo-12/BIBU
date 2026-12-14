@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -19,6 +20,7 @@ public class AdminBootstrap implements ApplicationRunner {
 
     private final UtilisateurRepository utilisateurRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JdbcClient jdbc;
 
     @Value("${app.bootstrap-admin.identifiant:}")
     private String identifiant;
@@ -69,7 +71,11 @@ public class AdminBootstrap implements ApplicationRunner {
         admin.setMotDePasseHash(passwordEncoder.encode(motDePasse));
         admin.setRole(RoleUtilisateur.ADMIN);
         admin.setActif(true);
-        utilisateurRepository.save(admin);
+        Utilisateur saved = utilisateurRepository.save(admin);
+        for (var privilege : com.example.demo.entity.PrivilegeUtilisateur.values()) {
+            jdbc.sql("INSERT INTO utilisateur_privilege (id_utilisateur, privilege) VALUES (:id, :privilege)")
+                    .param("id", saved.getId()).param("privilege", privilege.name()).update();
+        }
         log.info("Compte administrateur initial créé à partir de la configuration.");
     }
 }

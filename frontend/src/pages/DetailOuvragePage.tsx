@@ -7,6 +7,7 @@ import type { Adherent, OuvrageDetail, SessionUser } from '../types'
 
 interface DetailOuvragePageProps {
   role: SessionUser['role']
+  canLoadAdherents?: boolean
   ouvrageId: number
   onBack: () => void
   onBorrowCopy: (codeBarres: string) => void
@@ -25,6 +26,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 export function DetailOuvragePage({
   role,
+  canLoadAdherents = true,
   ouvrageId,
   onBack,
   onBorrowCopy,
@@ -48,7 +50,7 @@ export function DetailOuvragePage({
 
   const load = useCallback(() => {
     const ouvrageRequest = apiGet<OuvrageDetail>(`/api/ouvrages/${ouvrageId}`)
-    const loadOuvrage = role === 'ADHERENT'
+    const loadOuvrage = role === 'ADHERENT' || !canLoadAdherents
       ? ouvrageRequest.then((ouvrage) => [ouvrage, [] as Adherent[]] as const)
       : Promise.all([ouvrageRequest, apiGet<Adherent[]>('/api/adherents')])
     loadOuvrage
@@ -66,7 +68,7 @@ export function DetailOuvragePage({
         }
       })
       .catch((e: Error) => setMessage({ ok: false, text: e.message }))
-  }, [ouvrageId, role, startInEdit])
+  }, [ouvrageId, role, startInEdit, canLoadAdherents])
 
   useEffect(load, [load])
 

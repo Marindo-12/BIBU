@@ -13,12 +13,15 @@ export type PageId =
   | 'portail-adherent'
   | 'profil'
 
+export type PrivilegeCode = 'VOIR_TABLEAU' | 'GERER_CATALOGUE' | 'GERER_CIRCULATION' | 'GERER_ADHERENTS' | 'VOIR_STATISTIQUES' | 'GERER_CONFIGURATION' | 'GERER_COMPTES'
+
 export interface SessionUser {
   role: 'BIBLIOTHECAIRE' | 'ADMIN' | 'ADHERENT'
   nomComplet: string
   initiales: string
   titre: string
   adherentId: number | null
+  privileges: PrivilegeCode[]
 }
 
 export interface ProfilUtilisateur {
@@ -240,6 +243,7 @@ export interface ComptePersonnel {
   role: 'ADMIN' | 'BIBLIOTHECAIRE'
   codeEmailActif: boolean
   actif: boolean
+  privileges: PrivilegeCode[]
 }
 
 export interface PortailAdherentData {

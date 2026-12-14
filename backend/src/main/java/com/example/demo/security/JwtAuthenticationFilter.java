@@ -44,6 +44,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             Claims claims = jwtUtil.parse(authHeader.substring(7));
             UserDetails user = userDetailsService.loadUserByUsername(claims.getSubject());
+            if (!user.isEnabled()) {
+                SecurityContextHolder.clearContext();
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Compte désactivé");
+                return;
+            }
             String stage = claims.get("stage", String.class);
             String role = claims.get("role", String.class);
             var authorities = "PREAUTH".equals(stage)

@@ -6,6 +6,7 @@ import com.example.demo.entity.StatutCategorie;
 import com.example.demo.entity.TypeParametre;
 import com.example.demo.entity.RoleUtilisateur;
 import com.example.demo.entity.Utilisateur;
+import com.example.demo.entity.PrivilegeUtilisateur;
 import com.example.demo.repository.CategorieProfilRepository;
 import com.example.demo.repository.ParametreRepository;
 import com.example.demo.repository.UtilisateurRepository;
@@ -19,6 +20,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -142,7 +146,8 @@ public class AdminController {
             @NotBlank @Size(max = 100) String nom,
             @NotBlank @Size(max = 100) String prenom,
             @NotBlank @Email @Size(max = 254) String email,
-            @NotNull RoleUtilisateur role
+            @NotNull RoleUtilisateur role,
+            List<PrivilegeUtilisateur> privileges
     ) {}
 
     public record StaffAccountDTO(
@@ -153,8 +158,12 @@ public class AdminController {
             String prenom,
             RoleUtilisateur role,
             boolean codeEmailActif,
-            boolean actif
+            boolean actif,
+            List<PrivilegeUtilisateur> privileges
     ) {}
+
+    public record UpdatePrivilegesRequest(List<PrivilegeUtilisateur> privileges) {}
+    public record UpdateActifRequest(boolean actif) {}
 
     @GetMapping("/utilisateurs")
     public List<StaffAccountDTO> listerComptes() {
@@ -163,12 +172,13 @@ public class AdminController {
                 .map(utilisateur -> new StaffAccountDTO(
                         utilisateur.getId(), utilisateur.getIdentifiant(), utilisateur.getEmail(),
                         utilisateur.getNom(), utilisateur.getPrenom(), utilisateur.getRole(),
-                        true, utilisateur.isActif()))
+                        true, utilisateur.isActif(), chargerPrivileges(utilisateur.getId())))
                 .toList();
     }
 
     @PostMapping("/utilisateurs")
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     public StaffAccountDTO creerCompte(@Valid @RequestBody CreateStaffAccountRequest request) {
         if (utilisateurRepository.findByIdentifiantIgnoreCaseOrEmailIgnoreCase(
                 request.identifiant(), request.identifiant()).isPresent()) {
@@ -181,6 +191,10 @@ public class AdminController {
         if (request.role() == RoleUtilisateur.ADHERENT) {
             throw new IllegalArgumentException("Les comptes ADHERENT sont créés avec leur profil adhérent");
         }
+        if (request.role() != RoleUtilisateur.ADMIN && request.privileges() != null
+                && request.privileges().contains(PrivilegeUtilisateur.GERER_COMPTES)) {
+            throw new IllegalArgumentException("Le privilège de gestion des comptes est réservé aux administrateurs.");
+        }
 
         Utilisateur utilisateur = new Utilisateur();
         utilisateur.setIdentifiant(request.identifiant());
@@ -191,9 +205,82 @@ public class AdminController {
         utilisateur.setRole(request.role());
         utilisateur.setActif(true);
         Utilisateur saved = utilisateurRepository.save(utilisateur);
+        List<PrivilegeUtilisateur> privileges = request.privileges() != null
+                ? request.privileges() : privilegesParDefaut(request.role());
+        sauvegarderPrivileges(saved.getId(), privileges);
         return new StaffAccountDTO(
                 saved.getId(), saved.getIdentifiant(), saved.getEmail(), saved.getNom(),
-                saved.getPrenom(), saved.getRole(), true, saved.isActif());
+                saved.getPrenom(), saved.getRole(), true, saved.isActif(), privileges);
+    }
+
+    @PutMapping("/utilisateurs/{id}/privileges")
+    @Transactional
+    public StaffAccountDTO modifierPrivileges(@PathVariable Integer id,
+                                               @RequestBody UpdatePrivilegesRequest request,
+                                               Authentication authentication) {
+        Utilisateur cible = utilisateurRepository.findById(id)
+                .filter(u -> u.getRole() != RoleUtilisateur.ADHERENT)
+                .orElseThrow(() -> new IllegalArgumentException("Compte personnel introuvable"));
+        List<PrivilegeUtilisateur> privileges = request.privileges() == null ? List.of() : request.privileges().stream().distinct().toList();
+        if (cible.getRole() != RoleUtilisateur.ADMIN && privileges.contains(PrivilegeUtilisateur.GERER_COMPTES)) {
+            throw new IllegalArgumentException("Le privilège de gestion des comptes est réservé aux administrateurs.");
+        }
+        sauvegarderPrivileges(id, privileges);
+        garantirAdministrateurGestionnaire(authentication);
+        return new StaffAccountDTO(cible.getId(), cible.getIdentifiant(), cible.getEmail(), cible.getNom(),
+                cible.getPrenom(), cible.getRole(), true, cible.isActif(), privileges);
+    }
+
+    @PatchMapping("/utilisateurs/{id}/actif")
+    @Transactional
+    public StaffAccountDTO modifierEtatCompte(@PathVariable Integer id,
+                                               @RequestBody UpdateActifRequest request,
+                                               Authentication authentication) {
+        Utilisateur cible = utilisateurRepository.findById(id)
+                .filter(u -> u.getRole() != RoleUtilisateur.ADHERENT)
+                .orElseThrow(() -> new IllegalArgumentException("Compte personnel introuvable"));
+        if (authentication != null && authentication.getPrincipal() instanceof Utilisateur courant
+                && courant.getId().equals(id) && !request.actif()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Vous ne pouvez pas désactiver votre propre compte.");
+        }
+        cible.setActif(request.actif());
+        utilisateurRepository.save(cible);
+        garantirAdministrateurGestionnaire(authentication);
+        return new StaffAccountDTO(cible.getId(), cible.getIdentifiant(), cible.getEmail(), cible.getNom(),
+                cible.getPrenom(), cible.getRole(), true, cible.isActif(), chargerPrivileges(id));
+    }
+
+    private List<PrivilegeUtilisateur> chargerPrivileges(Integer id) {
+        return jdbc.sql("SELECT privilege FROM utilisateur_privilege WHERE id_utilisateur = :id ORDER BY privilege")
+                .param("id", id)
+                .query((rs, row) -> PrivilegeUtilisateur.valueOf(rs.getString("privilege")))
+                .list();
+    }
+
+    private void sauvegarderPrivileges(Integer id, List<PrivilegeUtilisateur> privileges) {
+        jdbc.sql("DELETE FROM utilisateur_privilege WHERE id_utilisateur = :id").param("id", id).update();
+        for (PrivilegeUtilisateur privilege : privileges) {
+            jdbc.sql("INSERT INTO utilisateur_privilege (id_utilisateur, privilege) VALUES (:id, :privilege)")
+                    .param("id", id).param("privilege", privilege.name()).update();
+        }
+    }
+
+    private List<PrivilegeUtilisateur> privilegesParDefaut(RoleUtilisateur role) {
+        if (role == RoleUtilisateur.ADMIN) return List.of(PrivilegeUtilisateur.values());
+        return List.of(PrivilegeUtilisateur.VOIR_TABLEAU, PrivilegeUtilisateur.GERER_CATALOGUE,
+                PrivilegeUtilisateur.GERER_CIRCULATION, PrivilegeUtilisateur.GERER_ADHERENTS,
+                PrivilegeUtilisateur.VOIR_STATISTIQUES);
+    }
+
+    private void garantirAdministrateurGestionnaire(Authentication authentication) {
+        Long comptesActifs = jdbc.sql("SELECT COUNT(*) FROM utilisateur u JOIN utilisateur_privilege p " +
+                        "ON p.id_utilisateur = u.id_utilisateur WHERE u.role = 'ADMIN' AND u.actif = TRUE " +
+                        "AND p.privilege = 'GERER_COMPTES'")
+                .query(Long.class).single();
+        if (comptesActifs == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Il faut conserver au moins un administrateur actif habilité à gérer les comptes.");
+        }
     }
 
     @GetMapping("/parametres")

@@ -2,6 +2,7 @@ package com.example.demo.web;
 
 import com.example.demo.entity.RoleUtilisateur;
 import com.example.demo.entity.Utilisateur;
+import com.example.demo.entity.PrivilegeUtilisateur;
 import com.example.demo.security.EmailCodeException;
 import com.example.demo.security.EmailOtpService;
 import com.example.demo.security.AppareilFiableService;
@@ -18,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.List;
 @RestController
 @RequestMapping("/api/auth")
 @Validated
@@ -66,7 +68,8 @@ public class AuthController {
             String email,
             RoleUtilisateur role,
             Integer adherentId,
-            String categorie
+            String categorie,
+            List<PrivilegeUtilisateur> privileges
     ) {}
 
     @PostMapping("/login")
@@ -158,7 +161,8 @@ public class AuthController {
                 utilisateur.getAdherent() != null ? utilisateur.getAdherent().getId() : null,
                 utilisateur.getAdherent() != null && utilisateur.getAdherent().getCategorie() != null
                         ? utilisateur.getAdherent().getCategorie().getNomCategorie()
-                        : utilisateur.getRole().name()
+                        : utilisateur.getRole().name(),
+                utilisateur.getPrivileges().stream().toList()
         );
     }
 }
