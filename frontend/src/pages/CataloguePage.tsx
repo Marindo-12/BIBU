@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
   Clock,
   Eye,
   FileUp,
+  LibraryBig,
   LayoutGrid,
   List,
   LoaderCircle,
@@ -16,14 +17,35 @@ import {
 } from 'lucide-react'
 import { apiDelete, apiGet, apiPost } from '../api'
 import { BookCover } from '../components/BookCover'
+import type { BookshelfBook } from '../components/ui/beui-bookshelf'
 import { ImportOuvragesModal } from '../components/ImportOuvragesModal'
 import type { Auteur, Ouvrage, SessionUser } from '../types'
+
+const Bookshelf = lazy(() => import('../components/ui/beui-bookshelf').then(({ Bookshelf: Component }) => ({ default: Component })))
 
 interface CataloguePageProps {
   role: SessionUser['role']
   initialQuery?: string
   onOpenOuvrage: (id: number) => void
   onEditOuvrage?: (id: number) => void
+}
+
+const SHELF_COLORS = ['#1F4D7A', '#16845B', '#8B3A45', '#72543A', '#405B52', '#584A76', '#9A652E', '#315C79']
+const SHELF_PAGE_SIZE = 12
+
+function toShelfBook(ouvrage: Ouvrage): BookshelfBook {
+  const colorSeed = `${ouvrage.domaine ?? ''}${ouvrage.id}`
+  const colorIndex = [...colorSeed].reduce((sum, character) => sum + character.charCodeAt(0), 0) % SHELF_COLORS.length
+  const author = ouvrage.auteursLabel?.split(/[,\u2022;]/)[0]?.trim()
+
+  return {
+    id: String(ouvrage.id),
+    title: ouvrage.titre,
+    author: author || undefined,
+    color: SHELF_COLORS[colorIndex],
+    coverImage: ouvrage.couvertureUrl || undefined,
+    thickness: 34 + (ouvrage.id % 5) * 4,
+  }
 }
 
 export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOuvrage }: CataloguePageProps) {
@@ -35,7 +57,9 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
   const [auteurFilter, setAuteurFilter] = useState('ALL')
   const [langue, setLangue] = useState('ALL')
   const [dispo, setDispo] = useState('ALL')
-  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table')
+  const [viewMode, setViewMode] = useState<'table' | 'cards' | 'shelf'>('table')
+  const [shelfPage, setShelfPage] = useState(0)
+  const [selectedShelfId, setSelectedShelfId] = useState<string | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [ouvrageToDelete, setOuvrageToDelete] = useState<Ouvrage | null>(null)
@@ -88,6 +112,16 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
       return true
     })
   }, [ouvrages, query, domaine, auteurFilter, langue, dispo])
+
+  useEffect(() => {
+    setShelfPage(0)
+    setSelectedShelfId(null)
+  }, [filtered])
+
+  const shelfPageCount = Math.max(1, Math.ceil(filtered.length / SHELF_PAGE_SIZE))
+  const shelfOuvrages = filtered.slice(shelfPage * SHELF_PAGE_SIZE, (shelfPage + 1) * SHELF_PAGE_SIZE)
+  const shelfBooks = shelfOuvrages.map(toShelfBook)
+  const selectedShelfBook = shelfOuvrages.find((ouvrage) => String(ouvrage.id) === selectedShelfId)
 
   async function createOuvrage(e: FormEvent) {
     e.preventDefault()
@@ -179,6 +213,16 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
                 }`}
               >
                 <LayoutGrid className="w-4 h-4" aria-hidden="true" /> Cartes
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('shelf')}
+                aria-pressed={viewMode === 'shelf'}
+                className={`px-gutter-sm h-9 rounded-sm font-label text-label-sm inline-flex items-center gap-gutter-xs ${
+                  viewMode === 'shelf' ? 'bg-surface text-primary shadow-sm' : 'text-on-neutral-soft'
+                }`}
+              >
+                <LibraryBig className="w-4 h-4" aria-hidden="true" /> Étagère 3D
               </button>
             </div>
             {role !== 'ADHERENT' && (
@@ -412,6 +456,65 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
             </span>
             {loading && <span className="text-label-sm text-on-neutral-soft">Actualisation…</span>}
           </footer>
+        </section>
+      ) : viewMode === 'shelf' ? (
+        <section className="overflow-hidden rounded-md border border-outline bg-surface shadow-sm">
+          <header className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline px-gutter-lg py-gutter-md">
+            <div>
+              <h2 className="font-headline text-headline-sm text-primary">L&apos;&eacute;tag&egrave;re des ouvrages</h2>
+              <p className="font-body text-body-sm text-on-neutral-soft">S&eacute;lectionnez un livre ou utilisez les fl&egrave;ches du clavier pour le parcourir.</p>
+            </div>
+            {shelfPageCount > 1 && (
+              <div className="flex items-center gap-gutter-sm">
+                <button type="button" disabled={shelfPage === 0} onClick={() => { setShelfPage((page) => page - 1); setSelectedShelfId(null) }} className="rounded-md border border-outline px-gutter-sm py-gutter-xs font-label text-label-sm text-primary hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-40">Pr&eacute;c&eacute;dente</button>
+                <span className="font-label text-label-sm tabular-nums text-on-neutral-soft">&Eacute;tag&egrave;re {shelfPage + 1} / {shelfPageCount}</span>
+                <button type="button" disabled={shelfPage >= shelfPageCount - 1} onClick={() => { setShelfPage((page) => page + 1); setSelectedShelfId(null) }} className="rounded-md border border-outline px-gutter-sm py-gutter-xs font-label text-label-sm text-primary hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-40">Suivante</button>
+              </div>
+            )}
+          </header>
+
+          {shelfBooks.length > 0 ? (
+            <>
+              <div className="overflow-x-auto px-gutter-md pt-gutter-md">
+                <Suspense fallback={<div role="status" className="flex h-[344px] items-center justify-center text-body-sm text-on-neutral-soft">Chargement de l&apos;&eacute;tag&egrave;re&hellip;</div>}>
+                  <Bookshelf
+                    books={shelfBooks}
+                    value={selectedShelfId}
+                    onValueChange={setSelectedShelfId}
+                    height={280}
+                    labels={{
+                      label: String.fromCharCode(201) + 'tag' + String.fromCharCode(232) + 're des ouvrages',
+                      book: '{title}',
+                      bookWithAuthor: '{title}, de {author}',
+                    }}
+                    className="min-w-[420px]"
+                  />
+                </Suspense>
+              </div>
+              <div className="border-t border-outline bg-surface-container-low px-gutter-lg py-gutter-md" aria-live="polite">
+                {selectedShelfBook ? (
+                  <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+                    <div className="min-w-0">
+                      <h3 className="truncate font-headline text-headline-sm text-primary">{selectedShelfBook.titre}</h3>
+                      <p className="mt-1 text-body-sm text-on-neutral-soft">
+                        {selectedShelfBook.auteursLabel || 'Auteur non renseign' + String.fromCharCode(233)} &middot; {selectedShelfBook.domaine || 'Domaine non renseign' + String.fromCharCode(233)} &middot; {selectedShelfBook.disponibles} / {selectedShelfBook.total} exemplaires disponibles
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => onOpenOuvrage(selectedShelfBook.id)} className="shrink-0 rounded-md bg-primary px-gutter-md py-gutter-sm font-label text-label-md text-on-primary hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-primary">
+                      Consulter la fiche
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-body-sm text-on-neutral-soft">Choisissez un livre pour afficher ses informations et sa disponibilit&eacute;.</p>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="p-gutter-xl text-center">
+              <p className="font-label text-label-lg text-on-surface">Aucun ouvrage &agrave; pr&eacute;senter.</p>
+              <p className="mt-1 text-body-sm text-on-neutral-soft">Modifiez les filtres ou la recherche.</p>
+            </div>
+          )}
         </section>
       ) : (
         <section className="grid grid-cols-1 items-stretch gap-gutter-lg sm:grid-cols-2 lg:grid-cols-4">
