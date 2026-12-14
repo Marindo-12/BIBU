@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { apiGet } from '../api'
 import type { DashboardData, PageId } from '../types'
+import { LineChart } from '../components/charts'
 
 interface TableauDeBordPageProps {
   onNavigate: (page: PageId) => void
@@ -44,10 +45,12 @@ export function TableauDeBordPage({ onNavigate }: TableauDeBordPageProps) {
     )
   }
 
-  const maxY = 160
-  const toY = (val: number) => 155 - Math.min(135, (val / maxY) * 135)
-  const ptsEmprunts = data.serieSemaine.map((p, i) => `${80 + i * 80},${Math.round(toY(p.emprunts))}`).join(' ')
-  const ptsRetours = data.serieSemaine.map((p, i) => `${80 + i * 80},${Math.round(toY(p.retours))}`).join(' ')
+  // Transform data for LineChart
+  const chartData = data.serieSemaine.map((p) => ({
+    jour: p.jour,
+    emprunts: p.emprunts,
+    retours: p.retours,
+  }))
 
   return (
     <>
@@ -139,41 +142,24 @@ export function TableauDeBordPage({ onNavigate }: TableauDeBordPageProps) {
               <h2 className="font-headline text-headline-sm text-primary">Évolution des emprunts et retours</h2>
               <p className="font-label text-label-md text-on-neutral-soft">Activité des 7 derniers jours</p>
             </div>
-            <div className="flex items-center gap-gutter-md">
-              <span className="inline-flex items-center gap-gutter-xs font-label text-label-sm text-on-neutral-soft">
-                <span className="w-2.5 h-2.5 rounded-full bg-accent" /> Emprunts
-              </span>
-              <span className="inline-flex items-center gap-gutter-xs font-label text-label-sm text-on-neutral-soft">
-                <span className="w-2.5 h-2.5 rounded-full bg-primary" /> Retours
-              </span>
-            </div>
           </header>
 
           <div className="w-full pt-gutter-sm">
-            <svg viewBox="0 0 600 200" className="w-full h-48 overflow-visible" role="img" aria-label="Courbe des emprunts et retours sur 7 jours">
-              <g stroke="#E2E8F0" strokeWidth="1">
-                <line x1="40" y1="20" x2="580" y2="20" />
-                <line x1="40" y1="65" x2="580" y2="65" />
-                <line x1="40" y1="110" x2="580" y2="110" />
-                <line x1="40" y1="155" x2="580" y2="155" />
-              </g>
-              <g fill="#64748B" fontSize="11" fontFamily="Inter, sans-serif">
-                <text x="10" y="24">160</text>
-                <text x="10" y="69">120</text>
-                <text x="16" y="114">80</text>
-                <text x="16" y="159">40</text>
-                {data.serieSemaine.map((p, i) => (
-                  <text key={p.jour} x={65 + i * 80} y="182">{p.jour}</text>
-                ))}
-              </g>
-              <polyline fill="none" stroke="#17324D" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" points={ptsRetours} />
-              <polyline fill="none" stroke="#0F8B8D" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={ptsEmprunts} />
-              <g fill="#0F8B8D">
-                {data.serieSemaine.map((p, i) => (
-                  <circle key={p.jour} cx={80 + i * 80} cy={Math.round(toY(p.emprunts))} r="4" />
-                ))}
-              </g>
-            </svg>
+            <LineChart
+              data={chartData}
+              xKey="jour"
+              series={[
+                { dataKey: 'emprunts', name: 'Emprunts', color: '#0F8B8D' },
+                { dataKey: 'retours', name: 'Retours', color: '#17324D' },
+              ]}
+              height={260}
+              showLegend={true}
+              showGrid={true}
+              showXAxis={true}
+              showYAxis={true}
+              aria-label="Courbe des emprunts et retours sur 7 jours"
+              tooltipFormatter={(value) => [value.toLocaleString('fr-FR'), '']}
+            />
           </div>
         </article>
 
