@@ -99,6 +99,27 @@ export interface Auteur {
   roles: string[]
 }
 
+export interface OuvrageSimple {
+  id: number
+  isbn: string
+  titre: string
+  sousTitre: string
+  anneePublication: number | null
+  editeur: string
+  roleAuteur: string
+}
+
+export interface AuteurDetail {
+  id: number
+  nomAuteur: string
+  prenomAuteur: string
+  nationalite: string
+  anneeNaissance: number | null
+  anneeDeces: number | null
+  biographie: string
+  ouvrages: OuvrageSimple[]
+}
+
 export interface AdherentEmpruntResume {
   id: number
   titreOuvrage: string

@@ -1,12 +1,12 @@
 package com.example.demo.web;
 
 import com.example.demo.entity.Auteur;
-import com.example.demo.entity.RoleAuteur;
+import com.example.demo.entity.Ecrire;
 import com.example.demo.repository.AuteurRepository;
 import com.example.demo.repository.EcrireRepository;
+import com.example.demo.repository.OuvrageRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/auteurs")
@@ -24,6 +23,7 @@ public class AuteurController {
 
     private final AuteurRepository auteurRepository;
     private final EcrireRepository ecrireRepository;
+    private final OuvrageRepository ouvrageRepository;
     private final JdbcClient jdbc;
 
     public record AuteurDTO(
@@ -36,6 +36,27 @@ public class AuteurController {
             String biographie,
             Integer nbOuvrages,
             List<String> roles
+    ) {}
+
+    public record OuvrageSimpleDTO(
+            Integer id,
+            String isbn,
+            String titre,
+            String sousTitre,
+            Short anneePublication,
+            String editeur,
+            String roleAuteur
+    ) {}
+
+    public record AuteurDetailDTO(
+            Integer id,
+            String nomAuteur,
+            String prenomAuteur,
+            String nationalite,
+            Integer anneeNaissance,
+            Integer anneeDeces,
+            String biographie,
+            List<OuvrageSimpleDTO> ouvrages
     ) {}
 
     public record CreateAuteurRequest(
@@ -85,6 +106,36 @@ public class AuteurController {
                 .list();
     }
 
+    @GetMapping("/{id}")
+    public AuteurDetailDTO detail(@PathVariable Integer id) {
+        Auteur auteur = auteurRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Auteur introuvable"));
+
+        List<Ecrire> ecritures = ecrireRepository.findByAuteurIdOrderByOrdreAuteur(id);
+        List<OuvrageSimpleDTO> ouvrages = ecritures.stream()
+                .map(e -> new OuvrageSimpleDTO(
+                        e.getOuvrage().getId(),
+                        e.getOuvrage().getIsbn(),
+                        e.getOuvrage().getTitre(),
+                        e.getOuvrage().getSousTitre(),
+                        e.getOuvrage().getAnneePublication(),
+                        e.getOuvrage().getEditeur(),
+                        e.getRoleAuteur().name()
+                ))
+                .toList();
+
+        return new AuteurDetailDTO(
+                auteur.getId(),
+                auteur.getNomAuteur(),
+                auteur.getPrenomAuteur(),
+                auteur.getNationalite(),
+                auteur.getDateNaissance() == null ? null : auteur.getDateNaissance().getYear(),
+                auteur.getDateDeces() == null ? null : auteur.getDateDeces().getYear(),
+                auteur.getBiographie(),
+                ouvrages
+        );
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AuteurDTO creer(@Valid @RequestBody CreateAuteurRequest request) {
@@ -120,5 +171,28 @@ public class AuteurController {
                 .filter(a -> a.id().equals(saved.getId()))
                 .findFirst()
                 .orElseThrow();
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void supprimer(@PathVariable Integer id) {
+        Auteur auteur = auteurRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Auteur introuvable"));
+
+        // Delete all ecrire links first (foreign key constraint)
+        List<Ecrire> ecritures = ecrireRepository.findByAuteurIdOrderByOrdreAuteur(id);
+        List<Integer> ouvrageIds = ecritures.stream().map(e -> e.getOuvrage().getId()).toList();
+        ecrireRepository.deleteAll(ecritures);
+
+        // Delete ouvrages that are only linked to this author
+        for (Integer ouvrageId : ouvrageIds) {
+            long count = ecrireRepository.countByOuvrageId(ouvrageId);
+            if (count == 0) {
+                ouvrageRepository.deleteById(ouvrageId);
+            }
+        }
+
+        // Finally delete the author
+        auteurRepository.delete(auteur);
     }
 }
