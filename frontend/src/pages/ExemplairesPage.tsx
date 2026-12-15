@@ -262,7 +262,7 @@ export function ExemplairesPage() {
       </section>
 
       {addModalOpen && (
-        <div className="fixed inset-0 z-50 bg-primary-dark/50 flex items-center justify-center p-gutter-md">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-gutter-md">
           <div className="bg-surface border border-outline rounded-lg w-full max-w-lg p-gutter-xl shadow-lg flex flex-col gap-gutter-md">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">
               <h2 className="font-headline text-headline-md text-primary">Nouvel exemplaire (EXEMPLAIRE)</h2>
@@ -317,7 +317,7 @@ export function ExemplairesPage() {
       )}
 
       {editItem && (
-        <div className="fixed inset-0 z-50 bg-primary-dark/50 flex items-center justify-center p-gutter-md">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-gutter-md">
           <div className="bg-surface border border-outline rounded-lg w-full max-w-md p-gutter-xl shadow-lg flex flex-col gap-gutter-md">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">
               <h2 className="font-headline text-headline-md text-primary">Modifier {editItem.codeBarres}</h2>

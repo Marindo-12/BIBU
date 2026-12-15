@@ -258,7 +258,7 @@ export function AuteursPage({ role, onVoirOuvrages }: AuteursPageProps) {
       </section>
 
       {modalOpen && role !== 'ADHERENT' && (
-        <div className="fixed inset-0 z-50 bg-primary-dark/50 flex items-center justify-center p-gutter-md">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-gutter-md">
           <div className="bg-surface border border-outline rounded-lg w-full max-w-lg p-gutter-xl shadow-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">
               <h2 className="font-headline text-headline-md text-primary">
@@ -313,7 +313,7 @@ export function AuteursPage({ role, onVoirOuvrages }: AuteursPageProps) {
       )}
 
       {detailOpen && selectedAuteur && (
-        <div className="fixed inset-0 z-50 bg-primary-dark/50 flex items-center justify-center p-gutter-md">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-gutter-md">
           <div className="bg-surface border border-outline rounded-lg w-full max-w-2xl p-gutter-xl shadow-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">
               <h2 className="font-headline text-headline-md text-primary">Détails de l'auteur</h2>
@@ -395,7 +395,7 @@ export function AuteursPage({ role, onVoirOuvrages }: AuteursPageProps) {
       )}
 
       {deleteConfirmOpen && (
-        <div className="fixed inset-0 z-50 bg-primary-dark/50 flex items-center justify-center p-gutter-md">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-gutter-md">
           <div className="bg-surface border border-outline rounded-lg w-full max-w-md p-gutter-xl shadow-lg flex flex-col gap-gutter-md">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">
               <h2 className="font-headline text-headline-md text-primary">Confirmer la suppression</h2>

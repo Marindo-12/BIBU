@@ -291,7 +291,7 @@ export function AdherentsPage({ onRefreshShell }: AdherentsPageProps) {
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-primary-dark/50 flex items-center justify-center p-gutter-md">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-gutter-md">
           <div className="bg-surface border border-outline rounded-lg w-full max-w-lg p-gutter-xl shadow-lg flex flex-col gap-gutter-md">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">
               <h2 className="font-headline text-headline-md text-primary">Nouvel adhérent (ADHERENT)</h2>

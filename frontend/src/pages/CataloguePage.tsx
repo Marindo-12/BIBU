@@ -604,7 +604,7 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
       )}
 
       {ouvrageToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-primary-dark/50 p-gutter-md">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-gutter-md">
           <section
             role="alertdialog"
             aria-modal="true"
@@ -652,7 +652,7 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
 
       {/* Add Book Modal */}
       {modalOpen && role !== 'ADHERENT' && (
-        <div className="fixed inset-0 z-50 bg-primary-dark/50 flex items-center justify-center p-gutter-md">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-gutter-md">
           <div className="bg-surface border border-outline rounded-lg w-full max-w-2xl p-gutter-xl shadow-lg flex flex-col gap-gutter-lg">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-md">
               <h2 className="font-headline text-headline-md text-primary">Nouvel ouvrage (OUVRAGE)</h2>

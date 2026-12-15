@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-primary: #1F4D7A;
   --color-primary-hover: #183B5E;
@@ -9,10 +11,14 @@
   --color-accent: #16845B;
   --color-accent-hover: #126B49;
   --color-on-accent: #FFFFFF;
+  --color-accent-soft: #D1FAE5;
+  --color-on-accent-soft: #065F46;
 
   --color-danger: #A62F3E;
   --color-danger-hover: #872632;
   --color-on-danger: #FFFFFF;
+  --color-danger-soft: #FEE2E2;
+  --color-on-danger-soft: #991B1B;
 
   --color-warning: #B96B12;
   --color-warning-hover: #96560F;
@@ -24,6 +30,8 @@
 
   --color-success: #16845B;
   --color-on-success: #FFFFFF;
+  --color-success-soft: #D1FAE5;
+  --color-on-success-soft: #166534;
 
   --color-surface: #FFFFFF;
   --color-surface-container: #F3F4F6;
@@ -45,6 +53,8 @@
   --color-on-danger-soft: #A62F3E;
   --color-on-warning-soft: #B96B12;
   --color-on-info-soft: #2563A6;
+  --color-warning-soft: #FEF3C7;
+  --color-info-soft: #DBEAFE;
 
   --font-family-display: "Manrope", system-ui, sans-serif;
   --font-family-headline: "Manrope", system-ui, sans-serif;

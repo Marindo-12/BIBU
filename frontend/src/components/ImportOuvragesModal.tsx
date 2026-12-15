@@ -147,7 +147,7 @@ export function ImportOuvragesModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-primary-dark/50 p-gutter-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-gutter-md"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !importing) onClose()
       }}
