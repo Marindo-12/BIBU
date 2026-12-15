@@ -1,19 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Eye,
-  FileUp,
-  LibraryBig,
-  LayoutGrid,
-  List,
-  LoaderCircle,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-  X,
+  AlertTriangle, CheckCircle2, Clock, Eye, FileUp, LayoutGrid, LibraryBig, List, LoaderCircle,
+  Pencil, Plus, Search, Trash2, X,
 } from 'lucide-react'
 import { apiDelete, apiGet, apiPost, apiUploadCover, resolveApiAssetUrl } from '../api'
 import { BookCover } from '../components/BookCover'
@@ -31,8 +19,25 @@ interface CataloguePageProps {
   onEditOuvrage?: (id: number) => void
 }
 
+type ViewMode = 'table' | 'cards' | 'shelf'
+
 const SHELF_COLORS = ['#1F4D7A', '#16845B', '#8B3A45', '#72543A', '#405B52', '#584A76', '#9A652E', '#315C79']
 const SHELF_PAGE_SIZE = 12
+
+const VIEWS: { id: ViewMode; label: string; Icon: typeof List }[] = [
+  { id: 'table', label: 'Tableau', Icon: List },
+  { id: 'cards', label: 'Cartes', Icon: LayoutGrid },
+  { id: 'shelf', label: 'Étagère', Icon: LibraryBig },
+]
+const DISPO_OPTIONS = [
+  { id: 'ALL', label: 'Tous' },
+  { id: 'DISPO', label: 'Disponibles' },
+  { id: 'INDISPO', label: 'En file d’attente' },
+]
+
+const FIELD = 'h-10 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface placeholder:text-on-neutral-soft outline-none transition-colors hover:border-on-neutral-soft focus:border-accent focus:ring-1 focus:ring-accent'
+const CARD = 'rounded-2xl border border-outline bg-surface shadow-sm'
+const BTN = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors'
 
 function toShelfBook(ouvrage: Ouvrage): BookshelfBook {
   const colorSeed = `${ouvrage.domaine ?? ''}${ouvrage.id}`
@@ -49,6 +54,115 @@ function toShelfBook(ouvrage: Ouvrage): BookshelfBook {
   }
 }
 
+/* ---------- Petits composants ---------- */
+
+function IconButton({ label, onClick, danger, children }: { label: string; onClick: () => void; danger?: boolean; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-outline bg-surface transition-colors ${danger ? 'text-danger hover:bg-danger-soft' : 'text-primary hover:bg-surface-container-low'}`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function Availability({ o }: { o: Ouvrage }) {
+  const ok = o.disponibles > 0
+  const pct = o.total > 0 ? Math.round((o.disponibles / o.total) * 100) : 0
+
+  return (
+    <div className="flex min-w-[140px] flex-col gap-1.5">
+      <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${ok ? 'bg-success-soft text-on-success-soft' : 'bg-warning-soft text-on-warning-soft'}`}>
+        {ok ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Clock className="h-3.5 w-3.5" aria-hidden="true" />}
+        {o.disponibles} / {o.total} disponibles
+      </span>
+      <div className="h-1.5 overflow-hidden rounded-full bg-surface-container-low" aria-hidden="true">
+        <div className={`h-full rounded-full ${ok ? 'bg-success' : 'bg-warning'}`} style={{ width: `${pct}%` }} />
+      </div>
+      {!ok && o.nbReservationsActives > 0 && (
+        <span className="text-xs text-on-neutral-soft">{o.nbReservationsActives} réservation(s) en file</span>
+      )}
+    </div>
+  )
+}
+
+function Actions({ o, staff, onOpen, onEdit, onDelete }: { o: Ouvrage; staff: boolean; onOpen: () => void; onEdit: () => void; onDelete: () => void }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <IconButton label={`Consulter ${o.titre}`} onClick={onOpen}><Eye className="h-4 w-4" aria-hidden="true" /></IconButton>
+      {staff && (
+        <>
+          <IconButton label={`Modifier ${o.titre}`} onClick={onEdit}><Pencil className="h-4 w-4" aria-hidden="true" /></IconButton>
+          <IconButton label={`Supprimer ${o.titre}`} onClick={onDelete} danger><Trash2 className="h-4 w-4" aria-hidden="true" /></IconButton>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Select({ label, value, onChange, allLabel, options }: { label: string; value: string; onChange: (v: string) => void; allLabel: string; options: [string, string][] }) {
+  return (
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={`${FIELD} w-auto min-w-[150px] max-w-[220px]`}>
+      <option value="ALL">{allLabel}</option>
+      {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+    </select>
+  )
+}
+
+function Empty({ catalogueEmpty }: { catalogueEmpty: boolean }) {
+  return (
+    <div className="px-6 py-16 text-center">
+      <p className="text-base font-semibold text-on-surface">
+        {catalogueEmpty ? 'Le catalogue est encore vide.' : 'Aucun ouvrage ne correspond à ces critères.'}
+      </p>
+      <p className="mt-1 text-sm text-on-neutral-soft">
+        {catalogueEmpty ? 'Ajoutez un ouvrage ou importez un fichier JSON.' : 'Modifiez la recherche ou les filtres.'}
+      </p>
+    </div>
+  )
+}
+
+function Modal({ title, onClose, children, alert, size = 'max-w-2xl' }: { title: string; onClose: () => void; children: ReactNode; alert?: boolean; size?: string }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div aria-hidden="true" className="absolute inset-0 bg-scrim" />
+      <section
+        role={alert ? 'alertdialog' : 'dialog'}
+        aria-modal="true"
+        aria-label={title}
+        className={`relative flex max-h-[90vh] w-full ${size} flex-col gap-5 overflow-y-auto rounded-2xl border border-outline bg-surface p-6 shadow-2xl`}
+      >
+        <header className="flex items-center justify-between gap-4">
+          <h2 className="font-headline text-headline-sm text-primary">{title}</h2>
+          <IconButton label="Fermer" onClick={onClose}><X className="h-4 w-4" /></IconButton>
+        </header>
+        {children}
+      </section>
+    </div>
+  )
+}
+
+function Field({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <label className={`flex flex-col gap-1.5 ${wide ? 'sm:col-span-2' : ''}`}>
+      <span className="text-sm font-medium text-on-surface">{label}</span>
+      {children}
+    </label>
+  )
+}
+
+/* ---------- Page ---------- */
+
 export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOuvrage }: CataloguePageProps) {
   const [ouvrages, setOuvrages] = useState<Ouvrage[]>([])
   const [auteurs, setAuteurs] = useState<Auteur[]>([])
@@ -58,7 +172,7 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
   const [auteurFilter, setAuteurFilter] = useState('ALL')
   const [langue, setLangue] = useState('ALL')
   const [dispo, setDispo] = useState('ALL')
-  const [viewMode, setViewMode] = useState<'table' | 'cards' | 'shelf'>('table')
+  const [viewMode, setViewMode] = useState<ViewMode>('table')
   const [shelfPage, setShelfPage] = useState(0)
   const [selectedShelfId, setSelectedShelfId] = useState<string | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
@@ -76,11 +190,10 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
   const [idAuteur, setIdAuteur] = useState('')
   const [coverFile, setCoverFile] = useState<File | null>(null)
 
+  const staff = role !== 'ADHERENT'
+
   const load = useCallback(() => {
-    Promise.all([
-      apiGet<Ouvrage[]>('/api/ouvrages'),
-      apiGet<Auteur[]>('/api/auteurs'),
-    ])
+    Promise.all([apiGet<Ouvrage[]>('/api/ouvrages'), apiGet<Auteur[]>('/api/auteurs')])
       .then(([o, a]) => {
         setOuvrages(o ?? [])
         setAuteurs(a ?? [])
@@ -120,6 +233,15 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
     setSelectedShelfId(null)
   }, [filtered])
 
+  const hasFilters = query.trim() !== '' || domaine !== 'ALL' || auteurFilter !== 'ALL' || langue !== 'ALL' || dispo !== 'ALL'
+  function resetFilters() {
+    setQuery('')
+    setDomaine('ALL')
+    setAuteurFilter('ALL')
+    setLangue('ALL')
+    setDispo('ALL')
+  }
+
   const shelfPageCount = Math.max(1, Math.ceil(filtered.length / SHELF_PAGE_SIZE))
   const shelfOuvrages = filtered.slice(shelfPage * SHELF_PAGE_SIZE, (shelfPage + 1) * SHELF_PAGE_SIZE)
   const shelfBooks = shelfOuvrages.map(toShelfBook)
@@ -131,11 +253,7 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
     try {
       const couvertureUrl = coverFile ? (await apiUploadCover(coverFile)).url : null
       await apiPost('/api/ouvrages', {
-        titre,
-        isbn,
-        classification,
-        domaine: newDomaine,
-        langue: newLangue,
+        titre, isbn, classification, domaine: newDomaine, langue: newLangue,
         idAuteur: idAuteur ? Number(idAuteur) : undefined,
         couvertureUrl,
       })
@@ -161,592 +279,286 @@ export function CataloguePage({ role, initialQuery = '', onOpenOuvrage, onEditOu
       setOuvrageToDelete(null)
       refresh()
     } catch (deleteFailure) {
-      setDeleteError(deleteFailure instanceof Error
-        ? deleteFailure.message
-        : 'Impossible de supprimer cet ouvrage.')
+      setDeleteError(deleteFailure instanceof Error ? deleteFailure.message : 'Impossible de supprimer cet ouvrage.')
     } finally {
       setDeleting(false)
     }
   }
 
+  const askDelete = (o: Ouvrage) => { setDeleteError(null); setOuvrageToDelete(o) }
+  const actionsFor = (o: Ouvrage) => (
+    <Actions o={o} staff={staff} onOpen={() => onOpenOuvrage(o.id)} onEdit={() => onEditOuvrage?.(o.id)} onDelete={() => askDelete(o)} />
+  )
+
   return (
     <>
-      <section className="space-y-gutter-md rounded-md border border-outline bg-surface p-gutter-lg shadow-sm">
-        <div className="flex flex-wrap items-end justify-between gap-gutter-md">
-          <div>
-            <p className="font-label text-label-sm uppercase tracking-wide text-on-neutral-soft">Fonds documentaire</p>
-            <h1 className="mt-1 font-headline text-headline-lg text-primary">Catalogue des ouvrages</h1>
-            <p className="mt-1 text-body-sm text-on-neutral-soft">
-              Recherchez, consultez et gérez les notices bibliographiques de la bibliothèque.
-            </p>
-          </div>
-          <span className="rounded-full bg-surface-container-low px-gutter-md py-gutter-xs font-label text-label-sm text-on-neutral-soft">
-            {ouvrages.length} ouvrage(s)
-          </span>
+      {/* En-tête */}
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-headline text-headline-lg text-primary">Catalogue</h1>
+          <p className="mt-1 text-sm text-on-neutral-soft tabular-nums">
+            {filtered.length === ouvrages.length ? `${ouvrages.length} ouvrage(s)` : `${filtered.length} sur ${ouvrages.length} ouvrage(s)`}
+          </p>
         </div>
+        {staff && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setImportOpen(true)} className={`${BTN} border border-outline-strong bg-surface text-primary hover:bg-surface-container-low`}>
+              <FileUp className="h-4 w-4" aria-hidden="true" /> Importer
+            </button>
+            <button type="button" onClick={() => setModalOpen(true)} className={`${BTN} bg-accent text-on-accent hover:opacity-90`}>
+              <Plus className="h-4 w-4" aria-hidden="true" /> Ajouter un ouvrage
+            </button>
+          </div>
+        )}
+      </header>
 
-        <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-          <div className="relative flex-1 min-w-[280px] flex items-center">
-            <span aria-hidden="true" className="absolute left-3.5 text-on-neutral-soft pointer-events-none flex items-center">
-              <Search className="w-5 h-5" />
-            </span>
+      {/* Barre de recherche et filtres */}
+      <section className={`${CARD} space-y-3 p-4`}>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-[240px] flex-1">
+            <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-on-neutral-soft" aria-hidden="true" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Rechercher par titre, sous-titre, auteur, ISBN ou classification..."
-              className="w-full h-11 pl-11 pr-gutter-md rounded-DEFAULT border border-outline-strong bg-surface text-on-surface font-body text-body-md focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
+              placeholder="Titre, auteur, ISBN, classification…"
+              aria-label="Rechercher un ouvrage"
+              className={`${FIELD} h-11 ps-10`}
             />
           </div>
 
-          <div className="flex items-center gap-gutter-sm">
-            <div className="inline-flex rounded-DEFAULT border border-outline p-0.5 bg-surface-container-low">
+          <div role="group" aria-label="Mode d’affichage" className="inline-flex rounded-xl bg-surface-container-low p-1">
+            {VIEWS.map(({ id, label, Icon }) => (
               <button
+                key={id}
                 type="button"
-                onClick={() => setViewMode('table')}
-                className={`px-gutter-sm h-9 rounded-sm font-label text-label-sm inline-flex items-center gap-gutter-xs ${
-                  viewMode === 'table' ? 'bg-surface text-primary shadow-sm' : 'text-on-neutral-soft'
-                }`}
+                aria-pressed={viewMode === id}
+                onClick={() => setViewMode(id)}
+                className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors ${viewMode === id ? 'bg-surface text-primary shadow-sm' : 'text-on-neutral-soft hover:text-on-surface'}`}
               >
-                <List className="w-4 h-4" aria-hidden="true" /> Tableau
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">{label}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('cards')}
-                className={`px-gutter-sm h-9 rounded-sm font-label text-label-sm inline-flex items-center gap-gutter-xs ${
-                  viewMode === 'cards' ? 'bg-surface text-primary shadow-sm' : 'text-on-neutral-soft'
-                }`}
-              >
-                <LayoutGrid className="w-4 h-4" aria-hidden="true" /> Cartes
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('shelf')}
-                aria-pressed={viewMode === 'shelf'}
-                className={`px-gutter-sm h-9 rounded-sm font-label text-label-sm inline-flex items-center gap-gutter-xs ${
-                  viewMode === 'shelf' ? 'bg-surface text-primary shadow-sm' : 'text-on-neutral-soft'
-                }`}
-              >
-                <LibraryBig className="w-4 h-4" aria-hidden="true" /> Étagère 3D
-              </button>
-            </div>
-            {role !== 'ADHERENT' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setImportOpen(true)}
-                  className="inline-flex h-11 items-center gap-gutter-sm rounded-md border border-outline-strong bg-surface px-gutter-md font-label text-label-md text-primary hover:bg-surface-container-low"
-                >
-                  <FileUp className="h-4 w-4" aria-hidden="true" />
-                  <span>Importer des ouvrages</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(true)}
-                  className="inline-flex h-11 items-center gap-gutter-sm rounded-md bg-accent px-gutter-md font-label text-label-md text-on-accent transition-colors duration-state-change hover:opacity-90"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>Ajouter un ouvrage</span>
-                </button>
-              </>
-            )}
+            ))}
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-sm">
-          <select
-            aria-label="Filtrer par domaine"
-            value={domaine}
-            onChange={(e) => setDomaine(e.target.value)}
-            className="h-10 px-gutter-sm rounded-DEFAULT border border-outline bg-background text-on-surface font-body text-body-md focus:border-accent focus:outline-none"
-          >
-            <option value="ALL">Tous les domaines</option>
-            {domaines.map((d) => (
-              <option key={d} value={d}>{d}</option>
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Disponibilité" className="inline-flex rounded-lg border border-outline p-0.5">
+            {DISPO_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={dispo === opt.id}
+                onClick={() => setDispo(opt.id)}
+                className={`h-8 rounded-md px-3 text-xs font-semibold transition-colors ${dispo === opt.id ? 'bg-accent-soft text-on-accent-soft' : 'text-on-neutral-soft hover:text-on-surface'}`}
+              >
+                {opt.label}
+              </button>
             ))}
-          </select>
-          <select
-            aria-label="Filtrer par auteur"
-            value={auteurFilter}
-            onChange={(e) => setAuteurFilter(e.target.value)}
-            className="h-10 px-gutter-sm rounded-DEFAULT border border-outline bg-background text-on-surface font-body text-body-md focus:border-accent focus:outline-none"
-          >
-            <option value="ALL">Tous les auteurs</option>
-            {auteurs.map((a) => {
-              const nomComplet = `${a.prenomAuteur} ${a.nomAuteur}`
-              return <option key={a.id} value={nomComplet}>{nomComplet}</option>
-            })}
-          </select>
-          <select
-            aria-label="Filtrer par langue"
-            value={langue}
-            onChange={(e) => setLangue(e.target.value)}
-            className="h-10 px-gutter-sm rounded-DEFAULT border border-outline bg-background text-on-surface font-body text-body-md focus:border-accent focus:outline-none"
-          >
-            <option value="ALL">Toutes les langues</option>
-            {langues.map((l) => (
-              <option key={l} value={l}>{l}</option>
-            ))}
-          </select>
-          <select
-            aria-label="Filtrer par disponibilité"
-            value={dispo}
-            onChange={(e) => setDispo(e.target.value)}
-            className="h-10 px-gutter-sm rounded-DEFAULT border border-outline bg-background text-on-surface font-body text-body-md focus:border-accent focus:outline-none"
-          >
-            <option value="ALL">Toute disponibilité</option>
-            <option value="DISPO">Disponible uniquement</option>
-            <option value="INDISPO">Indisponible (file d&apos;attente)</option>
-          </select>
+          </div>
+          <Select label="Filtrer par domaine" value={domaine} onChange={setDomaine} allLabel="Tous les domaines" options={domaines.map((d) => [d, d])} />
+          <Select
+            label="Filtrer par auteur" value={auteurFilter} onChange={setAuteurFilter} allLabel="Tous les auteurs"
+            options={auteurs.map((a) => { const n = `${a.prenomAuteur} ${a.nomAuteur}`; return [n, n] })}
+          />
+          <Select label="Filtrer par langue" value={langue} onChange={setLangue} allLabel="Toutes les langues" options={langues.map((l) => [l, l])} />
+          {hasFilters && (
+            <button type="button" onClick={resetFilters} className="ms-auto inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-accent hover:bg-accent-soft">
+              <X className="h-3.5 w-3.5" aria-hidden="true" /> Réinitialiser
+            </button>
+          )}
         </div>
       </section>
 
       {error && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-gutter-sm rounded-DEFAULT bg-danger/5 px-gutter-md py-gutter-sm text-label-md text-on-danger-soft">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-danger-soft px-4 py-3 text-sm text-on-danger-soft">
           <span>{error}</span>
-          <button type="button" onClick={refresh} className="font-label underline">
-            Réessayer
-          </button>
+          <button type="button" onClick={refresh} className="font-semibold underline">Réessayer</button>
         </div>
       )}
 
+      {/* Contenu */}
       {loading && ouvrages.length === 0 ? (
-        <div role="status" className="flex min-h-48 items-center justify-center gap-gutter-sm rounded-md border border-outline bg-surface text-on-neutral-soft">
-          <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
-          Chargement du catalogue…
+        <div role="status" className={`${CARD} flex min-h-48 items-center justify-center gap-3 text-on-neutral-soft`}>
+          <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> Chargement du catalogue…
         </div>
       ) : viewMode === 'table' ? (
-        <section className="bg-surface border border-outline rounded-md shadow-sm overflow-hidden">
-          <div className="max-h-[calc(100vh-22rem)] min-h-48 overflow-auto">
-            <table className="w-full min-w-[1180px] table-fixed border-collapse text-left">
-              <thead className="sticky top-0 z-10 border-b border-outline bg-surface-container-low shadow-sm">
-                <tr>
-                  <th scope="col" className="w-[25%] px-gutter-md py-gutter-sm font-label text-label-sm text-primary">Ouvrage</th>
-                  <th scope="col" className="w-[15%] px-gutter-md py-gutter-sm font-label text-label-sm text-primary">Auteur(s)</th>
-                  <th scope="col" className="w-[27%] px-gutter-md py-gutter-sm font-label text-label-sm text-primary">Informations bibliographiques</th>
-                  <th scope="col" className="w-[11%] px-gutter-md py-gutter-sm font-label text-label-sm text-primary">Domaine</th>
-                  <th scope="col" className="w-[12%] px-gutter-md py-gutter-sm font-label text-label-sm text-primary">Disponibilité</th>
-                  <th scope="col" className="w-[10%] px-gutter-sm py-gutter-sm text-right font-label text-label-sm text-primary">Actions</th>
+        <section className={`${CARD} overflow-hidden`}>
+          <div className="max-h-[calc(100vh-24rem)] min-h-48 overflow-auto">
+            <table className="w-full min-w-[920px] border-collapse text-start">
+              <thead className="sticky top-0 z-10 bg-surface-container-low">
+                <tr className="text-xs font-semibold uppercase tracking-wide text-on-neutral-soft">
+                  <th scope="col" className="px-5 py-3 text-start">Ouvrage</th>
+                  <th scope="col" className="px-4 py-3 text-start">Références</th>
+                  <th scope="col" className="px-4 py-3 text-start">Domaine</th>
+                  <th scope="col" className="px-4 py-3 text-start">Disponibilité</th>
+                  <th scope="col" className="px-5 py-3 text-end">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline">
                 {filtered.map((o) => (
-                  <tr key={o.id} className="h-28 transition-colors duration-state-change hover:bg-surface-container-low/70">
-                    <td className="h-28 px-gutter-md py-gutter-sm">
-                      <div className="flex h-full items-center gap-gutter-sm">
-                        <BookCover
-                          src={o.couvertureUrl}
-                          alt={`Couverture ${o.titre}`}
-                          className="h-16 w-12 shrink-0 rounded-sm border border-outline object-cover"
-                        />
-                        <div className="min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => onOpenOuvrage(o.id)}
-                            className="line-clamp-2 text-left font-label text-label-md text-primary hover:underline"
-                          >
+                  <tr key={o.id} className="transition-colors hover:bg-surface-container-low">
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-3">
+                        <BookCover src={o.couvertureUrl} alt={`Couverture ${o.titre}`} className="h-16 w-12 shrink-0 rounded-md border border-outline object-cover" />
+                        <div className="min-w-0 max-w-[280px]">
+                          <button type="button" onClick={() => onOpenOuvrage(o.id)} className="line-clamp-2 text-start text-sm font-semibold text-primary hover:underline">
                             {o.titre}
                           </button>
-                          {o.sousTitre && <p className="mt-0.5 line-clamp-1 text-label-sm text-on-neutral-soft">{o.sousTitre}</p>}
+                          <p className="mt-0.5 line-clamp-1 text-xs text-on-neutral-soft">{o.auteursLabel || 'Auteur non renseigné'}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="h-28 px-gutter-md py-gutter-sm">
-                      <p className="line-clamp-3 text-body-sm text-on-surface" title={o.auteursLabel || 'Auteur non renseigné'}>
-                        {o.auteursLabel || 'Auteur non renseigné'}
-                      </p>
+                    <td className="px-4 py-3 text-xs text-on-neutral-soft">
+                      <p><span className="text-on-surface">ISBN</span> {o.isbn || '—'}</p>
+                      <p className="mt-0.5">{[o.editeur, o.anneePublication, o.langue].filter(Boolean).join(' · ') || '—'}</p>
+                      <p className="mt-0.5"><span className="text-on-surface">Cote</span> {o.classification || '—'}</p>
                     </td>
-                    <td className="h-28 px-gutter-md py-gutter-sm">
-                      <div className="space-y-0.5 overflow-hidden text-label-sm">
-                        <p className="truncate text-on-surface" title={`ISBN : ${o.isbn || 'Non renseigné'}`}>
-                          <span className="text-on-neutral-soft">ISBN</span> · {o.isbn || 'Non renseigné'}
-                        </p>
-                        <p className="truncate text-on-surface" title={`Éditeur : ${o.editeur || 'Non renseigné'}`}>
-                          <span className="text-on-neutral-soft">Éditeur</span> · {o.editeur || 'Non renseigné'}
-                        </p>
-                        <p className="truncate text-on-surface">
-                          <span className="text-on-neutral-soft">Année / langue</span> · {o.anneePublication || '—'} / {o.langue || '—'}
-                        </p>
-                        <p className="truncate text-on-surface" title={`Classification : ${o.classification || 'Non renseignée'}`}>
-                          <span className="text-on-neutral-soft">Classification</span> · {o.classification || 'Non renseignée'}
-                        </p>
-                      </div>
-                    </td>
-                    <td className="h-28 px-gutter-md py-gutter-sm">
-                      <span className="inline-flex max-w-full truncate rounded-full bg-surface-container-low px-gutter-sm py-gutter-xs text-label-sm text-on-surface" title={o.domaine || 'Non renseigné'}>
+                    <td className="px-4 py-3">
+                      <span className="inline-flex max-w-[160px] truncate rounded-full bg-surface-container-low px-2.5 py-1 text-xs font-medium text-on-surface" title={o.domaine}>
                         {o.domaine || 'Non renseigné'}
                       </span>
                     </td>
-                    <td className="h-28 px-gutter-md py-gutter-sm">
-                      <div className="flex flex-col items-start gap-gutter-xs">
-                        <span
-                          className={`inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm tabular-nums ${
-                            o.disponibles > 0 ? 'bg-success-soft text-on-success-soft' : 'bg-warning-soft text-on-warning-soft'
-                          }`}
-                        >
-                          {o.disponibles > 0 ? (
-                            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          ) : (
-                            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                          )}
-                          {o.disponibles} / {o.total} disponibles
-                        </span>
-                        <span className="font-label text-label-sm text-on-neutral-soft tabular-nums">
-                          {o.disponibles > 0
-                            ? `Taux : ${o.tauxDisponibilite.toString().replace('.', ',')} %`
-                            : `${o.nbReservationsActives} réservation(s) en file`}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="h-28 px-gutter-sm py-gutter-sm">
-                      <div className="flex flex-wrap justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => onOpenOuvrage(o.id)}
-                          aria-label={`Consulter ${o.titre}`}
-                          title="Consulter"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-DEFAULT border border-outline bg-surface text-primary hover:bg-surface-container-low"
-                        >
-                          <Eye className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                        {role !== 'ADHERENT' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => onEditOuvrage?.(o.id)}
-                              aria-label={`Modifier ${o.titre}`}
-                              title="Modifier"
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-DEFAULT border border-outline bg-surface text-primary hover:bg-surface-container-low"
-                            >
-                              <Pencil className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDeleteError(null)
-                                setOuvrageToDelete(o)
-                              }}
-                              aria-label={`Supprimer ${o.titre}`}
-                              title="Supprimer"
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-DEFAULT border border-outline bg-surface text-danger hover:bg-danger/5"
-                            >
-                              <Trash2 className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+                    <td className="px-4 py-3"><Availability o={o} /></td>
+                    <td className="px-5 py-3"><div className="flex justify-end">{actionsFor(o)}</div></td>
                   </tr>
                 ))}
-                {!loading && filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="h-48 px-gutter-lg text-center">
-                      <p className="font-label text-label-lg text-on-surface">
-                        {ouvrages.length === 0 ? 'Le catalogue est encore vide.' : 'Aucun ouvrage ne correspond à ces critères.'}
-                      </p>
-                      <p className="mt-1 text-body-sm text-on-neutral-soft">
-                        {ouvrages.length === 0 ? 'Ajoutez un ouvrage ou importez un fichier JSON.' : 'Modifiez la recherche ou les filtres.'}
-                      </p>
-                    </td>
-                  </tr>
-                )}
               </tbody>
             </table>
+            {!loading && filtered.length === 0 && <Empty catalogueEmpty={ouvrages.length === 0} />}
           </div>
-
-          <footer className="px-gutter-lg py-gutter-md border-t border-outline flex items-center justify-between bg-surface">
-            <span className="font-label text-label-md text-on-neutral-soft tabular-nums">
-              {filtered.length} résultat(s) sur {ouvrages.length} ouvrage(s)
-            </span>
-            {loading && <span className="text-label-sm text-on-neutral-soft">Actualisation…</span>}
-          </footer>
+          {loading && <p className="border-t border-outline px-5 py-2 text-xs text-on-neutral-soft">Actualisation…</p>}
         </section>
       ) : viewMode === 'shelf' ? (
-        <section className="overflow-hidden rounded-md border border-outline bg-surface shadow-sm">
-          <header className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline px-gutter-lg py-gutter-md">
+        <section className={`${CARD} overflow-hidden`}>
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-outline px-5 py-4">
             <div>
-              <h2 className="font-headline text-headline-sm text-primary">L&apos;&eacute;tag&egrave;re des ouvrages</h2>
-              <p className="font-body text-body-sm text-on-neutral-soft">S&eacute;lectionnez un livre ou utilisez les fl&egrave;ches du clavier pour le parcourir.</p>
+              <h2 className="font-headline text-headline-sm text-primary">Étagère des ouvrages</h2>
+              <p className="text-sm text-on-neutral-soft">Sélectionnez un livre, ou parcourez-les avec les flèches du clavier.</p>
             </div>
             {shelfPageCount > 1 && (
-              <div className="flex items-center gap-gutter-sm">
-                <button type="button" disabled={shelfPage === 0} onClick={() => { setShelfPage((page) => page - 1); setSelectedShelfId(null) }} className="rounded-md border border-outline px-gutter-sm py-gutter-xs font-label text-label-sm text-primary hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-40">Pr&eacute;c&eacute;dente</button>
-                <span className="font-label text-label-sm tabular-nums text-on-neutral-soft">&Eacute;tag&egrave;re {shelfPage + 1} / {shelfPageCount}</span>
-                <button type="button" disabled={shelfPage >= shelfPageCount - 1} onClick={() => { setShelfPage((page) => page + 1); setSelectedShelfId(null) }} className="rounded-md border border-outline px-gutter-sm py-gutter-xs font-label text-label-sm text-primary hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-40">Suivante</button>
+              <div className="flex items-center gap-2">
+                <button type="button" disabled={shelfPage === 0} onClick={() => { setShelfPage((p) => p - 1); setSelectedShelfId(null) }} className={`${BTN} h-9 border border-outline text-primary hover:bg-surface-container-low disabled:opacity-40`}>Précédente</button>
+                <span className="text-xs tabular-nums text-on-neutral-soft">{shelfPage + 1} / {shelfPageCount}</span>
+                <button type="button" disabled={shelfPage >= shelfPageCount - 1} onClick={() => { setShelfPage((p) => p + 1); setSelectedShelfId(null) }} className={`${BTN} h-9 border border-outline text-primary hover:bg-surface-container-low disabled:opacity-40`}>Suivante</button>
               </div>
             )}
           </header>
 
           {shelfBooks.length > 0 ? (
             <>
-              <div className="overflow-x-auto px-gutter-md pt-gutter-md">
-                <Suspense fallback={<div role="status" className="flex h-[344px] items-center justify-center text-body-sm text-on-neutral-soft">Chargement de l&apos;&eacute;tag&egrave;re&hellip;</div>}>
+              <div className="overflow-x-auto px-4 pt-4">
+                <Suspense fallback={<div role="status" className="flex h-[344px] items-center justify-center text-sm text-on-neutral-soft">Chargement de l’étagère…</div>}>
                   <Bookshelf
                     books={shelfBooks}
                     value={selectedShelfId}
                     onValueChange={setSelectedShelfId}
                     height={280}
-                    labels={{
-                      label: String.fromCharCode(201) + 'tag' + String.fromCharCode(232) + 're des ouvrages',
-                      book: '{title}',
-                      bookWithAuthor: '{title}, de {author}',
-                    }}
+                    labels={{ label: 'Étagère des ouvrages', book: '{title}', bookWithAuthor: '{title}, de {author}' }}
                     className="min-w-[420px]"
                   />
                 </Suspense>
               </div>
-              <div className="border-t border-outline bg-surface-container-low px-gutter-lg py-gutter-md" aria-live="polite">
+              <div className="border-t border-outline bg-surface-container-low px-5 py-4" aria-live="polite">
                 {selectedShelfBook ? (
-                  <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="min-w-0">
                       <h3 className="truncate font-headline text-headline-sm text-primary">{selectedShelfBook.titre}</h3>
-                      <p className="mt-1 text-body-sm text-on-neutral-soft">
-                        {selectedShelfBook.auteursLabel || 'Auteur non renseign' + String.fromCharCode(233)} &middot; {selectedShelfBook.domaine || 'Domaine non renseign' + String.fromCharCode(233)} &middot; {selectedShelfBook.disponibles} / {selectedShelfBook.total} exemplaires disponibles
+                      <p className="mt-1 text-sm text-on-neutral-soft">
+                        {selectedShelfBook.auteursLabel || 'Auteur non renseigné'} · {selectedShelfBook.domaine || 'Domaine non renseigné'} · {selectedShelfBook.disponibles} / {selectedShelfBook.total} disponibles
                       </p>
                     </div>
-                    <button type="button" onClick={() => onOpenOuvrage(selectedShelfBook.id)} className="shrink-0 rounded-md bg-primary px-gutter-md py-gutter-sm font-label text-label-md text-on-primary hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-primary">
+                    <button type="button" onClick={() => onOpenOuvrage(selectedShelfBook.id)} className={`${BTN} bg-primary text-on-primary hover:opacity-90`}>
                       Consulter la fiche
                     </button>
                   </div>
                 ) : (
-                  <p className="text-body-sm text-on-neutral-soft">Choisissez un livre pour afficher ses informations et sa disponibilit&eacute;.</p>
+                  <p className="text-sm text-on-neutral-soft">Choisissez un livre pour afficher ses informations.</p>
                 )}
               </div>
             </>
-          ) : (
-            <div className="p-gutter-xl text-center">
-              <p className="font-label text-label-lg text-on-surface">Aucun ouvrage &agrave; pr&eacute;senter.</p>
-              <p className="mt-1 text-body-sm text-on-neutral-soft">Modifiez les filtres ou la recherche.</p>
-            </div>
-          )}
+          ) : <Empty catalogueEmpty={ouvrages.length === 0} />}
         </section>
       ) : (
-        <section className="grid grid-cols-1 items-stretch gap-gutter-lg sm:grid-cols-2 lg:grid-cols-4">
-          {!loading && filtered.length === 0 && (
-            <div className="col-span-full rounded-md border border-outline bg-surface p-gutter-xl text-center">
-              <p className="font-label text-label-lg text-on-surface">
-                {ouvrages.length === 0 ? 'Le catalogue est encore vide.' : 'Aucun ouvrage ne correspond à ces critères.'}
-              </p>
-              <p className="mt-1 text-body-sm text-on-neutral-soft">Essayez une autre recherche ou modifiez les filtres.</p>
-            </div>
-          )}
+        <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {!loading && filtered.length === 0 && <div className={`${CARD} col-span-full`}><Empty catalogueEmpty={ouvrages.length === 0} /></div>}
           {filtered.map((o) => (
-            <article
-              key={o.id}
-              className="bg-surface border border-outline rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-md h-full"
-            >
-              <div className="flex flex-col gap-gutter-sm">
-                <BookCover
-                  src={o.couvertureUrl}
-                  alt={`Couverture ${o.titre}`}
-                  className="w-full h-48 object-cover rounded-sm border border-outline"
-                />
-                <h3 className="font-title text-title-md text-primary">{o.titre}</h3>
-                <p className="font-body text-body-md text-on-neutral-soft">{o.auteursLabel}</p>
+            <article key={o.id} className={`${CARD} group flex flex-col overflow-hidden transition-shadow hover:shadow-md`}>
+              <div className="relative">
+                <BookCover src={o.couvertureUrl} alt={`Couverture ${o.titre}`} className="aspect-[4/3] w-full border-b border-outline object-cover" />
+                {o.domaine && (
+                  <span className="absolute start-3 top-3 max-w-[70%] truncate rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-on-surface shadow-sm">{o.domaine}</span>
+                )}
               </div>
-              <div className="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline">
-                <span
-                  className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${
-                    o.disponibles > 0 ? 'bg-success-soft text-on-success-soft' : 'bg-warning-soft text-on-warning-soft'
-                  }`}
-                >
-                  {o.disponibles} / {o.total} disponibles
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => onOpenOuvrage(o.id)}
-                    aria-label={`Consulter ${o.titre}`}
-                    title="Consulter"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-DEFAULT border border-outline text-primary hover:bg-surface-container-low"
-                  >
-                    <Eye className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  {role !== 'ADHERENT' && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => onEditOuvrage?.(o.id)}
-                        aria-label={`Modifier ${o.titre}`}
-                        title="Modifier"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-DEFAULT border border-outline text-primary hover:bg-surface-container-low"
-                      >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDeleteError(null)
-                          setOuvrageToDelete(o)
-                        }}
-                        aria-label={`Supprimer ${o.titre}`}
-                        title="Supprimer"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-DEFAULT border border-outline text-danger hover:bg-danger/5"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </>
-                  )}
+              <div className="flex flex-1 flex-col gap-3 p-4">
+                <div className="min-w-0 flex-1">
+                  <button type="button" onClick={() => onOpenOuvrage(o.id)} className="line-clamp-2 text-start font-title text-title-md text-primary hover:underline">{o.titre}</button>
+                  <p className="mt-1 line-clamp-1 text-sm text-on-neutral-soft">{o.auteursLabel || 'Auteur non renseigné'}</p>
                 </div>
+                <Availability o={o} />
+                <div className="border-t border-outline pt-3">{actionsFor(o)}</div>
               </div>
             </article>
           ))}
         </section>
       )}
 
-      {importOpen && role !== 'ADHERENT' && (
-        <ImportOuvragesModal
-          existingOuvrages={ouvrages}
-          onClose={() => setImportOpen(false)}
-          onImported={refresh}
-        />
+      {/* Modales */}
+      {importOpen && staff && (
+        <ImportOuvragesModal existingOuvrages={ouvrages} onClose={() => setImportOpen(false)} onImported={refresh} />
       )}
 
       {ouvrageToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-gutter-md">
-          <section
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="delete-ouvrage-title"
-            className="w-full max-w-md space-y-gutter-md rounded-lg border border-outline bg-surface p-gutter-lg shadow-xl"
-          >
-            <div className="flex items-start gap-gutter-sm">
-              <AlertTriangle className="mt-1 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
-              <div>
-                <h2 id="delete-ouvrage-title" className="font-headline text-headline-sm text-primary">
-                  Supprimer cet ouvrage ?
-                </h2>
-                <p className="mt-1 text-body-sm text-on-neutral-soft">
-                  « {ouvrageToDelete.titre} » sera supprimé s’il ne possède aucun exemplaire ni réservation.
-                </p>
-              </div>
-            </div>
-            {deleteError && (
-              <p role="alert" className="rounded-DEFAULT bg-danger/5 p-gutter-sm text-body-sm text-on-danger-soft">
-                {deleteError}
-              </p>
-            )}
-            <div className="flex justify-end gap-gutter-sm">
-              <button
-                type="button"
-                onClick={() => setOuvrageToDelete(null)}
-                disabled={deleting}
-                className="h-10 rounded-md border border-outline-strong px-gutter-md font-label text-label-md text-primary"
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                onClick={() => void deleteOuvrage()}
-                disabled={deleting}
-                className="inline-flex h-10 items-center gap-gutter-xs rounded-md bg-danger px-gutter-md font-label text-label-md text-on-danger disabled:opacity-50"
-              >
-                {deleting && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                {deleting ? 'Suppression…' : 'Supprimer'}
-              </button>
-            </div>
-          </section>
-        </div>
+        <Modal title="Supprimer cet ouvrage ?" alert size="max-w-md" onClose={() => setOuvrageToDelete(null)}>
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+            <p className="text-sm text-on-neutral-soft">
+              « {ouvrageToDelete.titre} » sera supprimé s’il ne possède aucun exemplaire ni réservation.
+            </p>
+          </div>
+          {deleteError && <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-on-danger-soft">{deleteError}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setOuvrageToDelete(null)} disabled={deleting} className={`${BTN} border border-outline-strong text-primary hover:bg-surface-container-low`}>Annuler</button>
+            <button type="button" onClick={() => void deleteOuvrage()} disabled={deleting} className={`${BTN} bg-danger text-on-danger hover:opacity-90 disabled:opacity-50`}>
+              {deleting && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {deleting ? 'Suppression…' : 'Supprimer'}
+            </button>
+          </div>
+        </Modal>
       )}
 
-      {/* Add Book Modal */}
-      {modalOpen && role !== 'ADHERENT' && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-gutter-md">
-          <div className="bg-surface border border-outline rounded-lg w-full max-w-2xl p-gutter-xl shadow-lg flex flex-col gap-gutter-lg">
-            <header className="flex items-center justify-between border-b border-outline pb-gutter-md">
-              <h2 className="font-headline text-headline-md text-primary">Nouvel ouvrage (OUVRAGE)</h2>
-              <button
-                type="button"
-                aria-label="Fermer"
-                onClick={() => setModalOpen(false)}
-                className="w-9 h-9 rounded-DEFAULT border border-outline flex items-center justify-center text-on-neutral-soft hover:text-primary"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </header>
-            <form className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md" onSubmit={createOuvrage}>
-              <div className="sm:col-span-2"><CoverUploadField file={coverFile} title={titre || 'Nouvel ouvrage'} onChange={setCoverFile} /></div>
-              <label className="sm:col-span-2 flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Titre principal *</span>
-                <input
-                  type="text"
-                  required
-                  value={titre}
-                  onChange={(e) => setTitre(e.target.value)}
-                  placeholder="Ex. Architecture des systèmes distribués"
-                  className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong"
-                />
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">ISBN (unique)</span>
-                <input
-                  type="text"
-                  value={isbn}
-                  onChange={(e) => setIsbn(e.target.value)}
-                  placeholder="978-2-10-000000-0"
-                  className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong"
-                />
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Classification</span>
-                <input
-                  type="text"
-                  value={classification}
-                  onChange={(e) => setClassification(e.target.value)}
-                  placeholder="005.4"
-                  className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong"
-                />
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Domaine / Discipline</span>
-                <input
-                  type="text"
-                  value={newDomaine}
-                  onChange={(e) => setNewDomaine(e.target.value)}
-                  placeholder="Informatique"
-                  className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong"
-                />
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Langue</span>
-                <input
-                  type="text"
-                  value={newLangue}
-                  onChange={(e) => setNewLangue(e.target.value)}
-                  className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong"
-                />
-              </label>
-              <label className="sm:col-span-2 flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Auteur principal</span>
-                <select
-                  value={idAuteur}
-                  onChange={(e) => setIdAuteur(e.target.value)}
-                  className="h-11 px-gutter-sm rounded-DEFAULT border border-outline-strong bg-surface"
-                >
-                  <option value="">Sélectionner un auteur (optionnel)</option>
-                  {auteurs.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.prenomAuteur} {a.nomAuteur}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="sm:col-span-2 flex items-center justify-end gap-gutter-sm pt-gutter-md border-t border-outline">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-gutter-md h-11 rounded-md bg-surface text-primary border border-outline-strong font-label text-label-lg"
-                >
-                  Annuler
-                </button>
-                <button type="submit" className="px-gutter-md h-11 rounded-md bg-accent text-on-accent font-label text-label-lg">
-                  Enregistrer l&apos;ouvrage
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {modalOpen && staff && (
+        <Modal title="Nouvel ouvrage" onClose={() => setModalOpen(false)}>
+          <form className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={createOuvrage}>
+            <div className="sm:col-span-2"><CoverUploadField file={coverFile} title={titre || 'Nouvel ouvrage'} onChange={setCoverFile} /></div>
+            <Field label="Titre principal *" wide>
+              <input type="text" required value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="Ex. Architecture des systèmes distribués" className={FIELD} />
+            </Field>
+            <Field label="ISBN (unique)">
+              <input type="text" value={isbn} onChange={(e) => setIsbn(e.target.value)} placeholder="978-2-10-000000-0" className={FIELD} />
+            </Field>
+            <Field label="Classification">
+              <input type="text" value={classification} onChange={(e) => setClassification(e.target.value)} placeholder="005.4" className={FIELD} />
+            </Field>
+            <Field label="Domaine / Discipline">
+              <input type="text" value={newDomaine} onChange={(e) => setNewDomaine(e.target.value)} placeholder="Informatique" className={FIELD} />
+            </Field>
+            <Field label="Langue">
+              <input type="text" value={newLangue} onChange={(e) => setNewLangue(e.target.value)} className={FIELD} />
+            </Field>
+            <Field label="Auteur principal" wide>
+              <select value={idAuteur} onChange={(e) => setIdAuteur(e.target.value)} className={FIELD}>
+                <option value="">Sélectionner un auteur (optionnel)</option>
+                {auteurs.map((a) => <option key={a.id} value={a.id}>{a.prenomAuteur} {a.nomAuteur}</option>)}
+              </select>
+            </Field>
+            <div className="flex justify-end gap-2 border-t border-outline pt-4 sm:col-span-2">
+              <button type="button" onClick={() => setModalOpen(false)} className={`${BTN} border border-outline-strong text-primary hover:bg-surface-container-low`}>Annuler</button>
+              <button type="submit" className={`${BTN} bg-accent text-on-accent hover:opacity-90`}>Enregistrer l’ouvrage</button>
+            </div>
+          </form>
+        </Modal>
       )}
     </>
   )
