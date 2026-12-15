@@ -77,10 +77,12 @@ public class ProfilController {
         utilisateurs.save(user);
         jdbc.sql("INSERT INTO preference_notification " +
                         "(id_utilisateur, alertes_retards, alertes_reservations, theme, langue, palette) " +
-                        "VALUES (:id, :retards, :reservations, :theme, :langue, :palette) " +
+                        "VALUES (:id, :retards, :reservations, COALESCE(:theme, 'system'), " +
+                        "COALESCE(:langue, 'fr'), COALESCE(:palette, 'ocean')) " +
                         "ON DUPLICATE KEY UPDATE " +
                         "alertes_retards = VALUES(alertes_retards), alertes_reservations = VALUES(alertes_reservations), " +
-                        "theme = VALUES(theme), langue = VALUES(langue), palette = VALUES(palette)")
+                        "theme = COALESCE(:theme, theme), langue = COALESCE(:langue, langue), " +
+                        "palette = COALESCE(:palette, palette)")
                 .param("id", user.getId()).param("retards", request.alertesRetards())
                 .param("reservations", request.alertesReservations()).param("theme", request.theme())
                 .param("langue", request.langue()).param("palette", request.palette()).update();
