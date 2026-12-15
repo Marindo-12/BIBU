@@ -103,13 +103,13 @@ function ThemeToggle() {
   const { mode, t } = useAppearance()
   const updateAppearance = usePersistAppearance()
   const dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  const label = dark ? t.toLight : t.toDark
-
-  return (
-    <button type="button" aria-label={label} title={label} onClick={() => updateAppearance({ mode: dark ? 'light' : 'dark' })} className={ICON_BTN}>
-      {dark ? <Sun size={18} /> : <Moon size={18} />}
-    </button>
-  )
+  return <Dropdown label={t.theme} trigger={dark ? <Sun size={18} /> : <Moon size={18} />}>
+    {(close) => ([
+      { id: 'light', label: t.light },
+      { id: 'dark', label: t.dark },
+      { id: 'system', label: t.system },
+    ] as { id: Mode; label: string }[]).map((option) => <Option key={option.id} active={mode === option.id} onClick={() => { updateAppearance({ mode: option.id }); close() }}>{option.label}</Option>)}
+  </Dropdown>
 }
 
 /* 2) Langue */
@@ -342,7 +342,7 @@ export function Layout({
             </button>
             {sidebarContent(false)}
           </aside>
-          <button type="button" aria-label={t.closeMenu} onClick={() => setMobileOpen(false)} className="flex-1 bg-black/50" />
+          <button type="button" aria-label={t.closeMenu} onClick={() => setMobileOpen(false)} className="flex-1 bg-scrim" />
         </div>
       )}
 

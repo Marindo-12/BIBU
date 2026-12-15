@@ -16,7 +16,7 @@ export function BookCover({ src, alt, className = '' }: BookCoverProps) {
     return (
       <div
         aria-label={alt}
-        className={`bg-surface-container-low border border-outline flex flex-col items-center justify-center text-primary/60 ${className}`}
+        className={`bg-surface-container-low border border-outline flex flex-col items-center justify-center text-on-neutral-soft ${className}`}
       >
         <BookOpen className="w-5 h-5" aria-hidden="true" />
       </div>

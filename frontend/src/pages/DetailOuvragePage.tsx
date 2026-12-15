@@ -320,7 +320,7 @@ export function DetailOuvragePage({
 
       {/* Reserve Modal */}
       {reserveModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-gutter-md">
+        <div className="fixed inset-0 z-50 bg-scrim flex items-center justify-center p-gutter-md">
           <div className="bg-surface border border-outline rounded-lg w-full max-w-md p-gutter-xl shadow-lg flex flex-col gap-gutter-md">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">
               <h2 className="font-headline text-headline-md text-primary">Réserver cet ouvrage</h2>
@@ -369,7 +369,7 @@ export function DetailOuvragePage({
 
       {/* Edit Modal */}
       {editModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-gutter-md">
+        <div className="fixed inset-0 z-50 bg-scrim flex items-center justify-center p-gutter-md">
           <div className="bg-surface border border-outline rounded-lg w-full max-w-lg p-gutter-xl shadow-lg flex flex-col gap-gutter-md">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">
               <h2 className="font-headline text-headline-md text-primary">Modifier la fiche ouvrage</h2>

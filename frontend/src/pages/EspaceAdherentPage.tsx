@@ -32,7 +32,7 @@ export function EspaceAdherentPage() {
         </div>
         {error && <div className="p-gutter-sm rounded-DEFAULT bg-danger-soft text-on-danger-soft">{error}</div>}
         <div className="flex items-center gap-gutter-sm">
-          <span className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${adherent.statutAdherent === 'ACTIF' ? 'bg-on-success-soft text-success' : 'bg-on-danger-soft text-danger'}`}>
+          <span className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${adherent.statutAdherent === 'ACTIF' ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}>
             {adherent.statutAdherent}
           </span>
         </div>
@@ -85,7 +85,7 @@ export function EspaceAdherentPage() {
                     <td className="px-gutter-md py-gutter-sm font-mono text-body-sm text-on-neutral-soft">{e.codeBarres}</td>
                     <td className="px-gutter-md py-gutter-sm font-label text-label-md">{e.dateRetourPrevue}</td>
                     <td className="px-gutter-md py-gutter-sm">
-                      <span className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-xs ${e.estEnRetard ? 'bg-on-danger-soft text-danger' : 'bg-on-success-soft text-success'}`}>
+                      <span className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-xs ${e.estEnRetard ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success'}`}>
                         {e.estEnRetard ? `En retard (${e.joursRetard} j)` : 'En cours'}
                       </span>
                     </td>
@@ -123,7 +123,7 @@ export function EspaceAdherentPage() {
                     <td className="px-gutter-md py-gutter-sm font-body text-body-md">{r.titreOuvrage}</td>
                     <td className="px-gutter-md py-gutter-sm font-label text-label-md">#{r.rangFifo}</td>
                     <td className="px-gutter-md py-gutter-sm">
-                      <span className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-xs ${r.statutReservation === 'EN_ATTENTE' ? 'bg-on-warning-soft text-warning' : r.statutReservation === 'DISPONIBLE' ? 'bg-on-success-soft text-success' : 'bg-on-neutral-soft text-on-neutral-soft'}`}>
+                      <span className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-xs ${r.statutReservation === 'EN_ATTENTE' ? 'bg-warning-soft text-warning' : r.statutReservation === 'DISPONIBLE' ? 'bg-success-soft text-success' : 'bg-on-neutral-soft text-on-neutral-soft'}`}>
                         {r.statutReservation === 'EN_ATTENTE' ? 'En attente' : r.statutReservation === 'DISPONIBLE' ? 'Disponible' : r.statutReservation}
                       </span>
                     </td>
@@ -209,13 +209,13 @@ export function EspaceAdherentPage() {
             <div>
               <label className="font-label text-label-sm text-on-neutral-soft">Statut</label>
               <p className="font-body text-body-md mt-gutter-xs">
-                <span className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${adherent.statutAdherent === 'ACTIF' ? 'bg-on-success-soft text-success' : 'bg-on-danger-soft text-danger'}`}>
+                <span className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${adherent.statutAdherent === 'ACTIF' ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}>
                   {adherent.statutAdherent}
                 </span>
               </p>
             </div>
             {adherent.estBloque && (
-              <div className="sm:col-span-2 p-gutter-md bg-on-danger-soft border border-danger rounded-DEFAULT">
+              <div className="sm:col-span-2 p-gutter-md bg-danger-soft border border-danger rounded-DEFAULT">
                 <p className="font-label text-label-sm text-danger">Compte bloqué : {adherent.motifBlocage}</p>
               </div>
             )}

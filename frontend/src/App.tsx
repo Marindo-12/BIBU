@@ -16,7 +16,7 @@ import { AdministrationPage } from './pages/AdministrationPage'
 import { EspaceAdherentPage } from './pages/EspaceAdherentPage'
 import { ProfilPage } from './pages/ProfilPage'
 import { apiGet, apiGetCurrentUser, apiLogout, clearAccessToken } from './api'
-import { setAppearance } from './components/Appearance'
+import { setAppearance, useAppearance } from './components/Appearance'
 import type { PageId, SessionUser, DashboardData, ProfilUtilisateur } from './types'
 
 const PAGE_PATHS: Record<PageId, string> = {
@@ -64,9 +64,9 @@ function useShell() {
   return ctx
 }
 
-function getPageTitle(page: PageId): string {
+function getPageTitle(page: PageId, translate: { dashboard: string; profile: string }): string {
   const titles: Record<PageId, string> = {
-    'tableau-de-bord': 'Tableau de bord',
+    'tableau-de-bord': translate.dashboard,
     catalogue: 'Catalogue',
     'detail-ouvrage': 'Détail ouvrage',
     exemplaires: 'Exemplaires',
@@ -77,7 +77,7 @@ function getPageTitle(page: PageId): string {
     statistiques: 'Statistiques',
     administration: 'Administration',
     'portail-adherent': 'Mon espace',
-    profil: 'Mon profil',
+    profil: translate.profile,
     connexion: 'Connexion',
   }
   return titles[page] || 'Bibliothèque'
@@ -138,8 +138,9 @@ function AdherentLayout() {
 }
 
 function ShellProvider({ children }: { children: ReactNode }) {
+  const { t } = useAppearance()
   const [user, setUser] = useState<SessionUser | null>(null)
-  const [authLoading, setAuthLoading] = useState(true)
+  const [authLoading, setAuthLoading] = useState(() => Boolean(localStorage.getItem('bibu_token')))
   const [reservationsCount, setReservationsCount] = useState(0)
   const [overdueCount, setOverdueCount] = useState(0)
   const [globalSearch, setGlobalSearch] = useState('')
@@ -167,10 +168,7 @@ function ShellProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!localStorage.getItem('bibu_token')) {
-      setAuthLoading(false)
-      return
-    }
+    if (!localStorage.getItem('bibu_token')) return
     apiGetCurrentUser()
       .then(currentUser => {
         setUser(currentUser)
@@ -193,8 +191,17 @@ function ShellProvider({ children }: { children: ReactNode }) {
   }, [loadAppearance])
 
   useEffect(() => {
-    if (user && user.role !== 'ADHERENT' && user.privileges.includes('VOIR_TABLEAU')) loadDashboard()
-  }, [loadDashboard, user])
+    if (!user || user.role === 'ADHERENT' || !user.privileges.includes('VOIR_TABLEAU')) return
+    let active = true
+    apiGet<DashboardData>('/api/dashboard')
+      .then((data) => {
+        if (!active) return
+        setReservationsCount(data.kpis.reservationsActives)
+        setOverdueCount(data.kpis.empruntsEnRetard)
+      })
+      .catch((error) => console.error('Impossible de charger les indicateurs du tableau de bord :', error))
+    return () => { active = false }
+  }, [user])
 
   const handleLogin = useCallback((u: SessionUser) => {
     setUser(u)
@@ -256,8 +263,8 @@ function ShellProvider({ children }: { children: ReactNode }) {
 
   const title = user
     ? user.role === 'ADMIN' && location.pathname === '/tableau-de-bord'
-      ? 'Pilotage'
-      : getPageTitle((location.pathname.slice(1) || 'tableau-de-bord') as PageId)
+      ? t.dashboardPage.admin
+      : getPageTitle((location.pathname.slice(1) || 'tableau-de-bord') as PageId, t)
     : 'Connexion'
 
   const contextValue: ShellContextValue = {

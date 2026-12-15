@@ -2,13 +2,16 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Bell, BookOpen, KeyRound, ShieldCheck, UserRound } from 'lucide-react'
 import { apiGet, apiPut } from '../api'
 import type { ProfilUtilisateur, SessionUser } from '../types'
+import { useAppearance } from '../components/Appearance'
 
-const inputClass = 'mt-1.5 w-full rounded-xl border border-outline bg-surface px-3.5 py-2.5 text-sm text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10'
+const inputClass = 'mt-1.5 w-full rounded-xl border border-outline bg-surface px-3.5 py-2.5 text-sm text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-outline'
 const labelClass = 'block text-sm font-semibold text-on-surface'
 
 interface ProfilPageProps { role: SessionUser['role'] }
 
 export function ProfilPage({ role }: ProfilPageProps) {
+  const { t } = useAppearance()
+  const text = t.profilePage
   const [profile, setProfile] = useState<ProfilUtilisateur | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -37,7 +40,7 @@ export function ProfilPage({ role }: ProfilPageProps) {
     try {
       const updated = await apiPut<ProfilUtilisateur>('/api/profil', profile)
       setProfile(updated)
-      setSuccess('Votre profil a été mis à jour.')
+      setSuccess(text.profileUpdated)
       window.dispatchEvent(new Event('bibu:profile-updated'))
     } catch (e) { setError((e as Error).message) }
     finally { setSaving(false) }
@@ -46,7 +49,7 @@ export function ProfilPage({ role }: ProfilPageProps) {
   async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(''); setSuccess('')
-    if (newPassword !== confirmPassword) { setError('La confirmation ne correspond pas au nouveau mot de passe.'); return }
+    if (newPassword !== confirmPassword) { setError(text.passwordMismatch); return }
     setPasswordSaving(true)
     try {
       const result = await apiPut<{ message: string }>('/api/profil/mot-de-passe', {
@@ -59,27 +62,27 @@ export function ProfilPage({ role }: ProfilPageProps) {
     finally { setPasswordSaving(false) }
   }
 
-  const roleLabel = role === 'ADMIN' ? 'Administrateur' : role === 'BIBLIOTHECAIRE' ? 'Bibliothécaire' : 'Adhérent'
+  const roleLabel = role === 'ADMIN' ? text.roleAdmin : role === 'BIBLIOTHECAIRE' ? text.roleLibrarian : text.roleMember
 
-  if (loading) return <div className="rounded-2xl border border-outline bg-surface p-8 text-sm text-on-neutral-soft">Chargement du profil…</div>
-  if (!profile) return <div role="alert" className="rounded-2xl border border-danger/20 bg-danger-soft p-4 text-sm text-on-danger-soft">{error || 'Impossible de charger votre profil.'}</div>
+  if (loading) return <div className="rounded-2xl border border-outline bg-surface p-8 text-sm text-on-neutral-soft">{text.loading}</div>
+  if (!profile) return <div role="alert" className="rounded-2xl border border-danger-soft bg-danger-soft p-4 text-sm text-on-danger-soft">{error || text.profileUnavailable}</div>
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <section className="overflow-hidden rounded-3xl bg-primary text-white shadow-sm">
+      <section className="overflow-hidden rounded-3xl bg-primary text-on-primary shadow-sm">
         <div className="flex flex-wrap items-center gap-5 px-6 py-7 sm:px-8">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15"><UserRound size={30} /></div>
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--color-on-primary)_15%,transparent)]"><UserRound size={30} /></div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[.16em] text-white/65">Espace personnel · {roleLabel}</p>
+            <p className="text-xs font-semibold uppercase tracking-[.16em] opacity-75">{text.personalSpace} · {roleLabel}</p>
             <h2 className="mt-1 truncate text-2xl font-bold text-white">{profile.prenom} {profile.nom}</h2>
-            <p className="mt-1 text-sm text-white/75">@{profile.identifiant} · {profile.categorie}</p>
+            <p className="mt-1 text-sm opacity-80">@{profile.identifiant} · {profile.categorie}</p>
           </div>
-          <div className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-2 text-xs font-medium"><ShieldCheck size={15} /> Compte sécurisé par e-mail</div>
+          <div className="flex items-center gap-2 rounded-full bg-[color-mix(in_srgb,var(--color-on-primary)_10%,transparent)] px-3 py-2 text-xs font-medium"><ShieldCheck size={15} /> {text.secureEmail}</div>
         </div>
-        {role === 'ADHERENT' && <div className="grid grid-cols-2 gap-px bg-white/10 sm:grid-cols-3">
-          <div className="bg-primary/80 px-6 py-3"><p className="text-[11px] text-white/60">N° adhérent</p><p className="mt-0.5 text-sm font-semibold">{profile.numeroInscription || '—'}</p></div>
-          <div className="bg-primary/80 px-6 py-3"><p className="text-[11px] text-white/60">Statut</p><p className="mt-0.5 text-sm font-semibold">{profile.statutAdherent || '—'}</p></div>
-          <div className="col-span-2 bg-primary/80 px-6 py-3 sm:col-span-1"><p className="text-[11px] text-white/60">Catégorie</p><p className="mt-0.5 text-sm font-semibold">{profile.categorie}</p></div>
+        {role === 'ADHERENT' && <div className="grid grid-cols-2 gap-px bg-[color-mix(in_srgb,var(--color-on-primary)_10%,transparent)] sm:grid-cols-3">
+          <div className="bg-[color-mix(in_srgb,var(--color-on-primary)_10%,transparent)] px-6 py-3"><p className="text-[11px] opacity-70">{text.memberNumber}</p><p className="mt-0.5 text-sm font-semibold">{profile.numeroInscription || '—'}</p></div>
+          <div className="bg-[color-mix(in_srgb,var(--color-on-primary)_10%,transparent)] px-6 py-3"><p className="text-[11px] opacity-70">{text.status}</p><p className="mt-0.5 text-sm font-semibold">{profile.statutAdherent || '—'}</p></div>
+          <div className="col-span-2 bg-[color-mix(in_srgb,var(--color-on-primary)_10%,transparent)] px-6 py-3 sm:col-span-1"><p className="text-[11px] opacity-70">{text.category}</p><p className="mt-0.5 text-sm font-semibold">{profile.categorie}</p></div>
         </div>}
       </section>
 
@@ -87,37 +90,37 @@ export function ProfilPage({ role }: ProfilPageProps) {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <form data-profile-form onSubmit={saveProfile} className="rounded-2xl border border-outline bg-surface p-5 shadow-sm sm:p-6">
-          <div className="mb-5 flex items-start gap-3"><span className="rounded-xl bg-primary/5 p-2.5 text-primary"><UserRound size={19} /></span><div><h3 className="text-base font-bold">Informations personnelles</h3><p className="text-xs text-on-neutral-soft">Les modifications sont enregistrées sur votre compte.</p></div></div>
+          <div className="mb-5 flex items-start gap-3"><span className="rounded-xl bg-surface-container-low p-2.5 text-primary"><UserRound size={19} /></span><div><h3 className="text-base font-bold">{text.personalInfo}</h3><p className="text-xs text-on-neutral-soft">{text.personalDescription}</p></div></div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className={labelClass}>Prénom<input className={inputClass} required maxLength={100} value={profile.prenom} onChange={e => update('prenom', e.target.value)} /></label>
-            <label className={labelClass}>Nom<input className={inputClass} required maxLength={100} value={profile.nom} onChange={e => update('nom', e.target.value)} /></label>
-            <label className={`${labelClass} sm:col-span-2`}>Adresse e-mail<input className={inputClass} required type="email" maxLength={100} value={profile.email || ''} onChange={e => update('email', e.target.value)} /></label>
+            <label className={labelClass}>{text.firstName}<input className={inputClass} required maxLength={100} value={profile.prenom} onChange={e => update('prenom', e.target.value)} /></label>
+            <label className={labelClass}>{text.lastName}<input className={inputClass} required maxLength={100} value={profile.nom} onChange={e => update('nom', e.target.value)} /></label>
+            <label className={`${labelClass} sm:col-span-2`}>{text.email}<input className={inputClass} required type="email" maxLength={100} value={profile.email || ''} onChange={e => update('email', e.target.value)} /></label>
             {role === 'ADHERENT' && <>
-              <label className={labelClass}>Téléphone<input className={inputClass} maxLength={20} value={profile.telephone || ''} onChange={e => update('telephone', e.target.value)} /></label>
-              <label className={labelClass}>Adresse<input className={inputClass} maxLength={255} value={profile.adresse || ''} onChange={e => update('adresse', e.target.value)} /></label>
+              <label className={labelClass}>{text.phone}<input className={inputClass} maxLength={20} value={profile.telephone || ''} onChange={e => update('telephone', e.target.value)} /></label>
+              <label className={labelClass}>{text.address}<input className={inputClass} maxLength={255} value={profile.adresse || ''} onChange={e => update('adresse', e.target.value)} /></label>
             </>}
           </div>
-          <button disabled={saving} className="mt-5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:opacity-60">{saving ? 'Enregistrement…' : 'Enregistrer le profil'}</button>
+          <button disabled={saving} className="mt-5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:bg-primary-hover disabled:opacity-60">{saving ? text.saving : text.saveProfile}</button>
         </form>
 
         <form onSubmit={changePassword} className="rounded-2xl border border-outline bg-surface p-5 shadow-sm sm:p-6">
-          <div className="mb-5 flex items-start gap-3"><span className="rounded-xl bg-amber-50 p-2.5 text-amber-700"><KeyRound size={19} /></span><div><h3 className="text-base font-bold">Mot de passe</h3><p className="text-xs text-on-neutral-soft">Confirmez votre mot de passe actuel pour le remplacer.</p></div></div>
+          <div className="mb-5 flex items-start gap-3"><span className="rounded-xl bg-warning-soft p-2.5 text-on-warning-soft"><KeyRound size={19} /></span><div><h3 className="text-base font-bold">{text.password}</h3><p className="text-xs text-on-neutral-soft">{text.passwordDescription}</p></div></div>
           <div className="flex flex-col gap-4">
-            <label className={labelClass}>Mot de passe actuel<input className={inputClass} type="password" autoComplete="current-password" required value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /></label>
-            <label className={labelClass}>Nouveau mot de passe<input className={inputClass} type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={newPassword} onChange={e => setNewPassword(e.target.value)} /><span className="mt-1 block text-xs font-normal text-on-neutral-soft">12 caractères minimum.</span></label>
-            <label className={labelClass}>Confirmer le nouveau mot de passe<input className={inputClass} type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></label>
+            <label className={labelClass}>{text.currentPassword}<input className={inputClass} type="password" autoComplete="current-password" required value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /></label>
+            <label className={labelClass}>{text.newPassword}<input className={inputClass} type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={newPassword} onChange={e => setNewPassword(e.target.value)} /><span className="mt-1 block text-xs font-normal text-on-neutral-soft">{text.minPassword}</span></label>
+            <label className={labelClass}>{text.confirmPassword}<input className={inputClass} type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></label>
           </div>
-          <button disabled={passwordSaving} className="mt-5 rounded-xl border border-outline px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-background disabled:opacity-60">{passwordSaving ? 'Modification…' : 'Modifier le mot de passe'}</button>
+          <button disabled={passwordSaving} className="mt-5 rounded-xl border border-outline px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-background disabled:opacity-60">{passwordSaving ? text.changingPassword : text.changePassword}</button>
         </form>
 
         <section className="rounded-2xl border border-outline bg-surface p-5 shadow-sm sm:p-6 lg:col-span-2">
-          <div className="mb-5 flex items-start gap-3"><span className="rounded-xl bg-emerald-50 p-2.5 text-emerald-700"><Bell size={19} /></span><div><h3 className="text-base font-bold">Notifications système</h3><p className="text-xs text-on-neutral-soft">Choisissez les alertes visibles dans votre espace BIBU.</p></div></div>
+          <div className="mb-5 flex items-start gap-3"><span className="rounded-xl bg-success-soft p-2.5 text-on-success-soft"><Bell size={19} /></span><div><h3 className="text-base font-bold">{text.notifications}</h3><p className="text-xs text-on-neutral-soft">{text.notificationsDescription}</p></div></div>
           <div className="grid gap-3 md:grid-cols-2">
-            <NotificationToggle title="Retards de prêt" description="Alertes liées aux retours en retard." checked={profile.alertesRetards} onChange={v => update('alertesRetards', v)} />
-            <NotificationToggle title="Réservations" description="Mise à disposition et suivi des réservations." checked={profile.alertesReservations} onChange={v => update('alertesReservations', v)} />
+            <NotificationToggle title={text.overdue} description={text.overdueDescription} checked={profile.alertesRetards} onChange={v => update('alertesRetards', v)} />
+            <NotificationToggle title={text.reservation} description={text.reservationDescription} checked={profile.alertesReservations} onChange={v => update('alertesReservations', v)} />
           </div>
-          <button onClick={() => { const form = document.querySelector<HTMLFormElement>('[data-profile-form]'); form?.requestSubmit() }} className="mt-4 rounded-xl border border-outline px-4 py-2 text-sm font-semibold text-primary hover:bg-background">Enregistrer les notifications</button>
-          <p className="mt-3 flex items-center gap-2 text-xs text-on-neutral-soft"><BookOpen size={14} /> Les alertes de sécurité, dont le code de connexion à deux facteurs, restent toujours actives.</p>
+          <button onClick={() => { const form = document.querySelector<HTMLFormElement>('[data-profile-form]'); form?.requestSubmit() }} className="mt-4 rounded-xl border border-outline px-4 py-2 text-sm font-semibold text-primary hover:bg-background">{text.saveNotifications}</button>
+          <p className="mt-3 flex items-center gap-2 text-xs text-on-neutral-soft"><BookOpen size={14} /> {text.securityNote}</p>
         </section>
       </div>
     </div>

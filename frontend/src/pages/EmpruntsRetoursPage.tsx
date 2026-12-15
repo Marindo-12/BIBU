@@ -297,7 +297,7 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
             type="button"
             disabled={!returnCode.trim()}
             onClick={handleReturnByCode}
-            className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md h-11 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark"
+            className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md h-11 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover"
           >
             <BookCheck className="w-4 h-4" aria-hidden="true" /> Confirmer le retour effectif
           </button>

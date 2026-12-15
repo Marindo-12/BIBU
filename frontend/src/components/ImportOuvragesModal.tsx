@@ -147,7 +147,7 @@ export function ImportOuvragesModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-gutter-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-gutter-md"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !importing) onClose()
       }}
@@ -195,7 +195,7 @@ export function ImportOuvragesModal({
                   void selectFile(event.dataTransfer.files[0])
                 }}
                 className={`flex min-h-40 w-full flex-col items-center justify-center gap-gutter-sm rounded-md border-2 border-dashed p-gutter-lg text-center transition-colors ${
-                  dragging ? 'border-primary bg-info/5' : 'border-outline-strong bg-surface-container-low hover:border-primary'
+                  dragging ? 'border-primary bg-info-soft' : 'border-outline-strong bg-surface-container-low hover:border-primary'
                 }`}
               >
                 <Upload className="h-7 w-7 text-primary" aria-hidden="true" />
@@ -236,12 +236,12 @@ export function ImportOuvragesModal({
               </div>
 
               {lookupError && (
-                <div role="alert" className="rounded-DEFAULT bg-danger/5 p-gutter-sm text-body-sm text-on-danger-soft">
+                <div role="alert" className="rounded-DEFAULT bg-danger-soft p-gutter-sm text-body-sm text-on-danger-soft">
                   {lookupError}
                 </div>
               )}
               {fileError && (
-                <div role="alert" className="rounded-DEFAULT bg-danger/5 p-gutter-sm text-body-sm text-on-danger-soft">
+                <div role="alert" className="rounded-DEFAULT bg-danger-soft p-gutter-sm text-body-sm text-on-danger-soft">
                   {fileError}
                 </div>
               )}
@@ -261,10 +261,10 @@ export function ImportOuvragesModal({
                       <span className="rounded-full bg-surface-container-low px-gutter-sm py-gutter-xs">
                         {validation.total} détecté(s)
                       </span>
-                      <span className="rounded-full bg-success/10 px-gutter-sm py-gutter-xs text-on-success-soft">
+                      <span className="rounded-full bg-success-soft px-gutter-sm py-gutter-xs text-on-success-soft">
                         {validation.ouvrages.length} valide(s)
                       </span>
-                      <span className="rounded-full bg-danger/5 px-gutter-sm py-gutter-xs text-on-danger-soft">
+                      <span className="rounded-full bg-danger-soft px-gutter-sm py-gutter-xs text-on-danger-soft">
                         {invalidCount} avec erreur(s)
                       </span>
                     </div>
@@ -296,7 +296,7 @@ export function ImportOuvragesModal({
                   )}
 
                   {validation.erreurs.length > 0 && (
-                    <div role="alert" className="space-y-1 rounded-DEFAULT border border-danger/20 bg-danger/5 p-gutter-sm">
+                    <div role="alert" className="space-y-1 rounded-DEFAULT border border-danger-soft bg-danger-soft p-gutter-sm">
                       <h4 className="font-label text-label-md text-on-danger-soft">
                         Corrigez ces erreurs avant l’importation
                       </h4>
@@ -309,7 +309,7 @@ export function ImportOuvragesModal({
               )}
 
               {importErrors.length > 0 && (
-                <div role="alert" className="space-y-1 rounded-DEFAULT bg-danger/5 p-gutter-sm text-body-sm text-on-danger-soft">
+                <div role="alert" className="space-y-1 rounded-DEFAULT bg-danger-soft p-gutter-sm text-body-sm text-on-danger-soft">
                   {importErrors.map((error, index) => <p key={`${index}-${error}`}>{error}</p>)}
                 </div>
               )}
@@ -318,7 +318,7 @@ export function ImportOuvragesModal({
 
           {report && (
             <div className="space-y-gutter-md" role="status" aria-live="polite">
-              <div className="flex items-start gap-gutter-sm rounded-md border border-success/20 bg-success/5 p-gutter-md">
+              <div className="flex items-start gap-gutter-sm rounded-md border border-success-soft bg-success-soft p-gutter-md">
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
                 <div>
                   <h3 className="font-label text-label-lg text-on-success-soft">Importation terminée</h3>

@@ -19,7 +19,7 @@ const OTP_LENGTH = 6
 const LABEL = 'block mb-1.5 font-label text-sm font-medium text-on-surface'
 
 const INPUT =
-  'w-full h-11 px-3.5 rounded-lg border border-outline-strong bg-surface text-sm text-on-surface placeholder:text-on-neutral-soft/70 outline-none transition-colors hover:border-primary/40 focus:border-accent focus:ring-2 focus:ring-accent/20'
+  'w-full h-11 px-3.5 rounded-lg border border-outline-strong bg-surface text-sm text-on-surface placeholder:text-on-neutral-soft outline-none transition-colors hover:border-primary focus:border-accent focus:ring-2 focus:ring-accent'
 
 const BUTTON =
   'w-full h-11 rounded-lg bg-accent text-on-accent font-label font-semibold text-sm transition hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2'
@@ -310,7 +310,7 @@ export function ConnexionPage({ onLogin }: ConnexionPageProps) {
                       onKeyDown={(e) => handleCodeKeyDown(e, index)}
                       onPaste={handleCodePaste}
                       onFocus={(e) => e.target.select()}
-                      className="w-full min-w-0 max-w-12 h-12 rounded-lg border border-outline-strong bg-surface text-center text-xl font-semibold text-primary outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:opacity-60"
+                      className="w-full min-w-0 max-w-12 h-12 rounded-lg border border-outline-strong bg-surface text-center text-xl font-semibold text-primary outline-none focus:border-accent focus:ring-2 focus:ring-accent disabled:opacity-60"
                     />
                   ))}
                 </div>

@@ -2,6 +2,10 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@utility bg-scrim {
+  background-color: color-mix(in srgb, #000 50%, transparent);
+}
+
 @theme {
   --color-primary: #1F4D7A;
   --color-primary-hover: #183B5E;
@@ -541,19 +545,19 @@
     background-color: var(--color-on-neutral-soft);
   }
 
-  .bg-on-success-soft {
+  .bg-success-soft {
     background-color: #D1F5E0;
   }
 
-  .bg-on-danger-soft {
+  .bg-danger-soft {
     background-color: #FDE8E8;
   }
 
-  .bg-on-warning-soft {
+  .bg-warning-soft {
     background-color: #FEF3C7;
   }
 
-  .bg-on-info-soft {
+  .bg-info-soft {
     background-color: #DBEAFE;
   }
 

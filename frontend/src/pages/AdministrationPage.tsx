@@ -210,7 +210,7 @@ export function AdministrationPage({ privileges }: { privileges: PrivilegeCode[]
                       <span className={`px-gutter-sm py-gutter-xs rounded-DEFAULT font-mono text-body-sm ${
                         p.typeParametre === 'BOOLEEN'
                           ? p.valeurParametre === 'true'
-                            ? 'bg-on-success-soft text-success'
+                            ? 'bg-success-soft text-success'
                             : 'bg-on-neutral-soft text-on-neutral-soft'
                           : 'bg-surface-container-low'
                       }`}>
@@ -309,7 +309,7 @@ export function AdministrationPage({ privileges }: { privileges: PrivilegeCode[]
                     <span className="font-label text-label-sm text-on-neutral-soft">{c.description}</span>
                     <span className="font-label text-label-sm text-on-neutral-soft">Quota: {c.quotaEmprunt}</span>
                     <span className="font-label text-label-sm text-on-neutral-soft">Durée: {c.dureeEmpruntJours} j</span>
-                    <span className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-xs ${c.statutCategorie === 'ACTIVE' ? 'bg-on-success-soft text-success' : 'bg-on-neutral-soft text-on-neutral-soft'}`}>
+                    <span className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-xs ${c.statutCategorie === 'ACTIVE' ? 'bg-success-soft text-success' : 'bg-on-neutral-soft text-on-neutral-soft'}`}>
                       {c.statutCategorie}
                     </span>
                   </div>
