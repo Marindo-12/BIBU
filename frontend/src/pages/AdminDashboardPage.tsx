@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Bar, BarChart, CartesianGrid, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { BookCopy, ChartNoAxesCombined, LibraryBig, Settings2, Users } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  BookCopy,
+  Bookmark,
+  ChartNoAxesCombined,
+  Clock3,
+  LibraryBig,
+  Settings2,
+  Users,
+} from 'lucide-react'
 import { apiGet } from '../api'
 import type { DashboardData, PageId, StatistiquesData } from '../types'
 
@@ -8,26 +17,16 @@ interface AdminDashboardPageProps {
   onNavigate: (page: PageId) => void
 }
 
-// Un seul état à la fois : impossible d'être "prêt" sans données
 type DashboardState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; dashboard: DashboardData; statistics: StatistiquesData }
 
-// À aligner sur les couleurs de votre thème Tailwind
-const COLORS = { primary: '#1e3a5f', available: '#16a34a', unavailable: '#dc2626', grid: '#e5e7eb' }
+const CARD = 'rounded-2xl border border-outline bg-surface shadow-sm'
+const number = new Intl.NumberFormat('fr-FR')
 
-const CARD = 'bg-surface border border-outline rounded-xl p-gutter-lg shadow-sm'
-const format = new Intl.NumberFormat('fr-FR')
-
-function ChartCard({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
-  return (
-    <article className={`${CARD} min-w-0`}>
-      <h2 className="font-headline text-headline-sm text-primary">{title}</h2>
-      <p className="mb-gutter-md font-body text-body-md text-on-neutral-soft">{subtitle}</p>
-      {children}
-    </article>
-  )
+function dateLabel() {
+  return new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
 }
 
 export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
@@ -48,152 +47,85 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
   useEffect(() => { void load() }, [load])
 
   if (state.status === 'loading') {
-    return (
-      <div role="status" aria-label="Chargement des indicateurs" className="grid grid-cols-2 xl:grid-cols-4 gap-gutter-md animate-pulse">
-        {[0, 1, 2, 3].map((i) => <div key={i} className="h-28 rounded-xl bg-surface-container-low" />)}
-        <div className="col-span-2 h-80 rounded-xl bg-surface-container-low" />
-        <div className="col-span-2 h-80 rounded-xl bg-surface-container-low" />
-      </div>
-    )
+    return <div role="status" aria-label="Chargement des indicateurs" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 animate-pulse">{[0, 1, 2, 3].map((item) => <div key={item} className={`${CARD} h-32 bg-surface-container-low`} />)}<div className={`${CARD} col-span-full h-96 bg-surface-container-low`} /></div>
   }
 
   if (state.status === 'error') {
-    return (
-      <div role="alert" className={`${CARD} font-body text-body-md text-on-neutral-soft`}>
-        Impossible de charger le pilotage : {state.message}
-        <button
-          type="button"
-          onClick={() => { setState({ status: 'loading' }); void load() }}
-          className="ml-gutter-sm text-primary underline"
-        >
-          Réessayer
-        </button>
-      </div>
-    )
+    return <div role="alert" className={`${CARD} p-6 text-on-neutral-soft`}>Impossible de charger le tableau de bord : {state.message}<button type="button" onClick={() => { setState({ status: 'loading' }); void load() }} className="ml-3 font-semibold text-primary underline">Réessayer</button></div>
   }
 
-  const { kpis } = state.dashboard
-  const top = state.statistics.topOuvrages.slice(0, 5)
-  const stock = [
-    { name: 'Disponibles', value: kpis.exemplairesDisponibles, fill: COLORS.available },
-    { name: 'Indisponibles', value: Math.max(0, kpis.totalExemplaires - kpis.exemplairesDisponibles), fill: COLORS.unavailable },
-  ]
-  const indisponibles = stock[1].value
-  const late = kpis.empruntsEnRetard
-  const perBook = kpis.totalOuvrages > 0 ? (kpis.totalExemplaires / kpis.totalOuvrages).toFixed(1).replace('.', ',') : '0'
+  const { dashboard, statistics } = state
+  const { kpis } = dashboard
+  const readyPickups = dashboard.reservationsPrets.length
   const cards = [
-    { label: 'Adhérents inscrits', value: kpis.totalAdherents, Icon: Users, details: [{ text: 'Comptes enregistrés', good: true }] },
-    { label: 'Ouvrages au catalogue', value: kpis.totalOuvrages, Icon: LibraryBig, details: [{ text: `${perBook} exemplaires par ouvrage`, good: true }] },
-    {
-      label: 'Exemplaires physiques', value: kpis.totalExemplaires, Icon: BookCopy,
-      details: [
-        { text: `${format.format(kpis.exemplairesDisponibles)} disponibles`, good: true },
-        { text: `${format.format(indisponibles)} indisponibles`, good: false },
-      ],
-    },
-    {
-      label: 'Emprunts en retard', value: late, Icon: ChartNoAxesCombined, alert: late > 0,
-      details: [{ text: late > 0 ? 'Relances à prévoir' : 'Aucun retard', good: late === 0 }],
-    },
+    { label: 'Exemplaires au fonds', value: kpis.totalExemplaires, detail: `${number.format(kpis.exemplairesDisponibles)} disponibles`, Icon: BookCopy, tone: 'text-primary bg-surface-container-low' },
+    { label: 'Emprunts en cours', value: kpis.empruntsEnCours, detail: `${number.format(kpis.empruntsEnRetard)} en retard`, Icon: ArrowLeftRight, tone: 'text-info bg-on-info-soft' },
+    { label: 'Réservations actives', value: kpis.reservationsActives, detail: `${number.format(readyPickups)} prêtes au retrait`, Icon: Bookmark, tone: 'text-primary bg-surface-container-low' },
+    { label: 'Retards à traiter', value: kpis.empruntsEnRetard, detail: kpis.empruntsEnRetard ? 'Action requise' : 'Tout est à jour', Icon: Clock3, tone: kpis.empruntsEnRetard ? 'text-danger bg-on-danger-soft' : 'text-success bg-on-success-soft' },
   ]
+  const recent = dashboard.activites.slice(0, 7)
 
   return (
-    <>
-      <section className="flex flex-wrap items-center justify-between gap-gutter-md">
+    <div className="space-y-6">
+      <section className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-outline bg-gradient-to-r from-surface via-surface to-surface-container-low p-5 sm:p-7">
         <div>
-          <h1 className="font-headline text-headline-xl text-primary">Pilotage de la bibliothèque</h1>
-          <p className="font-body text-body-md text-on-neutral-soft">Vue globale des ressources, des adhérents et des emprunts.</p>
+          <p className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-accent">BIBU · Pilotage</p>
+          <h1 className="font-headline text-headline-xl text-primary">Vue d’ensemble</h1>
+          <p className="mt-1 text-sm capitalize text-on-neutral-soft">{dateLabel()} · Suivi des ressources et de la circulation</p>
         </div>
-        <div className="flex flex-wrap gap-gutter-sm">
-          <button type="button" onClick={() => onNavigate('administration')} className="inline-flex items-center gap-gutter-sm h-10 px-gutter-md rounded-lg border border-outline text-primary font-label text-label-lg">
-            <Settings2 className="w-4 h-4" aria-hidden="true" /> Administration
-          </button>
-          <button type="button" onClick={() => onNavigate('statistiques')} className="inline-flex items-center gap-gutter-sm h-10 px-gutter-md rounded-lg bg-accent text-on-accent font-label text-label-lg">
-            <ChartNoAxesCombined className="w-4 h-4" aria-hidden="true" /> Statistiques
-          </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => onNavigate('administration')} className="inline-flex h-10 items-center gap-2 rounded-xl border border-outline bg-surface px-4 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-low"><Settings2 size={16} aria-hidden="true" /> Administration</button>
+          <button type="button" onClick={() => onNavigate('emprunts-retours')} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-hover"><ArrowLeftRight size={16} aria-hidden="true" /> Nouveau prêt</button>
         </div>
       </section>
 
-      <section aria-label="Indicateurs de pilotage" className="grid grid-cols-2 xl:grid-cols-4 gap-gutter-md">
-        {cards.map(({ label, value, Icon, details, alert }) => (
-          <article key={label} className={`${CARD} border-l-4 ${alert ? 'border-l-danger' : 'border-l-success'}`}>
-            <div className="flex items-start justify-between gap-gutter-sm">
-              <h2 className="font-label text-label-md text-on-neutral-soft">{label}</h2>
-              <span className={`w-10 h-10 shrink-0 rounded-lg inline-flex items-center justify-center ${alert ? 'bg-danger-soft text-on-danger-soft' : 'bg-accent-soft text-on-accent-soft'}`}>
-                <Icon className="w-5 h-5" aria-hidden="true" />
-              </span>
-            </div>
-            <p className={`font-display text-display-lg tabular-nums ${alert ? 'text-danger' : 'text-primary'}`}>
-              {format.format(value)}
-            </p>
-            <ul className="flex flex-wrap gap-x-gutter-md font-label text-label-md">
-              {details.map((d) => (
-                <li key={d.text} className={d.good ? 'text-success' : 'text-danger'}>● {d.text}</li>
-              ))}
-            </ul>
+      <section aria-label="Indicateurs du fonds et de la circulation" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map(({ label, value, detail, Icon, tone }) => (
+          <article key={label} className={`${CARD} p-5 transition-shadow hover:shadow-md`}>
+            <div className="flex items-start justify-between gap-3"><h2 className="text-sm font-medium text-on-neutral-soft">{label}</h2><span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone}`}><Icon size={18} aria-hidden="true" /></span></div>
+            <p className="mt-3 font-display text-display-lg font-bold tabular-nums text-primary">{number.format(value)}</p>
+            <p className={`mt-1 text-xs ${label === 'Retards à traiter' && kpis.empruntsEnRetard ? 'font-semibold text-danger' : 'text-on-neutral-soft'}`}>{detail}</p>
           </article>
         ))}
       </section>
 
-      <section className="grid grid-cols-1 lg:grid-cols-5 gap-gutter-lg">
-        <div className="lg:col-span-2 min-w-0 grid">
-          <ChartCard title="État du fonds" subtitle="Répartition des exemplaires">
-            {kpis.totalExemplaires > 0 ? (
-              <>
-                <div className="relative h-56">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={stock} dataKey="value" nameKey="name" innerRadius="70%" outerRadius="95%" paddingAngle={2} />
-                      <Tooltip formatter={(value) => format.format(Number(value))} wrapperStyle={{ zIndex: 10 }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="font-display text-headline-xl text-primary">{Math.round(kpis.tauxDisponibilite)} %</span>
-                    <span className="font-label text-label-md text-on-neutral-soft">disponibles</span>
-                  </div>
-                </div>
-                <ul className="flex justify-center gap-gutter-md font-label text-label-md text-on-surface">
-                  {stock.map((item) => (
-                    <li key={item.name} className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full" style={{ background: item.fill }} />
-                      {item.name} : {format.format(item.value)}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : <p className="font-body text-body-md text-on-neutral-soft">Aucun exemplaire enregistré.</p>}
-            <button type="button" onClick={() => onNavigate('exemplaires')} className="mt-gutter-md font-label text-label-md text-primary underline">
-              Consulter les exemplaires
-            </button>
-          </ChartCard>
-        </div>
+      <section className="grid grid-cols-1 gap-5 2xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.8fr)]">
+        <article className={`${CARD} min-w-0 overflow-hidden`}>
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-outline px-5 py-4 sm:px-6">
+            <div><h2 className="font-headline text-lg font-bold text-primary">Activité récente</h2><p className="mt-0.5 text-sm text-on-neutral-soft">Derniers prêts et retours enregistrés</p></div>
+            <button type="button" onClick={() => onNavigate('emprunts-retours')} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">Voir les emprunts <ArrowRight size={16} aria-hidden="true" /></button>
+          </header>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] text-left">
+              <thead className="bg-surface-container-low text-xs font-semibold text-on-neutral-soft"><tr><th scope="col" className="px-5 py-3 sm:px-6">Opération</th><th scope="col" className="px-5 py-3">Détail</th><th scope="col" className="px-5 py-3">Heure</th><th scope="col" className="px-5 py-3">Type</th></tr></thead>
+              <tbody className="divide-y divide-outline">
+                {recent.length === 0 ? <tr><td colSpan={4} className="px-6 py-12 text-center text-sm text-on-neutral-soft">Aucune activité enregistrée pour le moment.</td></tr> : recent.map((activity, index) => {
+                  const isReturn = activity.type === 'RETOUR'
+                  return <tr key={`${activity.type}-${activity.id}-${index}`} className="transition-colors hover:bg-background"><td className="px-5 py-4 sm:px-6"><span className={`mr-3 inline-block h-9 w-1 align-middle rounded-full ${isReturn ? 'bg-success' : 'bg-primary'}`} /><span className="inline-block max-w-[240px] align-middle"><span className="block truncate text-sm font-semibold text-on-surface">{activity.titre}</span></span></td><td className="max-w-[240px] truncate px-5 py-4 text-sm text-on-surface-variant">{activity.detail}</td><td className="whitespace-nowrap px-5 py-4 text-sm tabular-nums text-on-neutral-soft">{activity.heure}</td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${isReturn ? 'bg-on-success-soft text-on-success-soft' : 'bg-on-info-soft text-on-info-soft'}`}>{isReturn ? 'Retour' : 'Prêt'}</span></td></tr>
+                })}
+              </tbody>
+            </table>
+          </div>
+        </article>
 
-        <div className="lg:col-span-3 min-w-0 grid">
-          <ChartCard title="Ouvrages les plus empruntés" subtitle="Top 5 par nombre de prêts">
-            {top.length ? (
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={top} layout="vertical" margin={{ right: 16 }}>
-                    <CartesianGrid horizontal={false} stroke={COLORS.grid} />
-                    <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} />
-                    <YAxis
-                      type="category"
-                      dataKey="titre"
-                      width={140}
-                      tickLine={false}
-                      axisLine={false}
-                      fontSize={12}
-                      tickFormatter={(titre: string) => (titre.length > 20 ? `${titre.slice(0, 19)}…` : titre)}
-                    />
-                    <Tooltip formatter={(value) => [format.format(Number(value)), 'Prêts']} cursor={{ fill: COLORS.grid, opacity: 0.4 }} />
-                    <Bar dataKey="prets" fill={COLORS.primary} radius={[0, 4, 4, 0]} barSize={22} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            ) : <p className="font-body text-body-md text-on-neutral-soft">Aucun prêt enregistré.</p>}
-          </ChartCard>
+        <div className="grid content-start gap-5">
+          <article className={`${CARD} p-5`}>
+            <header className="mb-4 flex items-center justify-between gap-3"><div><h2 className="font-headline text-lg font-bold text-primary">Ouvrages populaires</h2><p className="text-sm text-on-neutral-soft">Les plus empruntés</p></div><ChartNoAxesCombined className="text-accent" size={20} aria-hidden="true" /></header>
+            <ol className="space-y-3">
+              {statistics.topOuvrages.slice(0, 5).map((book, index) => <li key={book.id} className="flex items-center gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-container-low text-xs font-bold text-primary">{String(index + 1).padStart(2, '0')}</span><span className="min-w-0 flex-1 truncate text-sm font-medium text-on-surface">{book.titre}</span><span className="shrink-0 text-xs tabular-nums text-on-neutral-soft">{number.format(book.prets)} prêts</span></li>)}
+              {statistics.topOuvrages.length === 0 && <li className="py-4 text-sm text-on-neutral-soft">Pas encore de prêts à afficher.</li>}
+            </ol>
+          </article>
+          <article className={`${CARD} p-5`}>
+            <header className="mb-4 flex items-center justify-between"><div><h2 className="font-headline text-lg font-bold text-primary">Ressources</h2><p className="text-sm text-on-neutral-soft">État du fonds et des membres</p></div><LibraryBig className="text-accent" size={20} aria-hidden="true" /></header>
+            <div className="space-y-4">
+              <div><div className="mb-2 flex justify-between gap-3 text-sm"><span className="text-on-neutral-soft">Disponibilité</span><strong className="tabular-nums text-primary">{Math.round(kpis.tauxDisponibilite)} %</strong></div><div className="h-2 overflow-hidden rounded-full bg-surface-container-high"><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${Math.min(100, Math.max(0, kpis.tauxDisponibilite))}%` }} /></div></div>
+              <button type="button" onClick={() => onNavigate('adherents')} className="flex w-full items-center justify-between rounded-xl bg-surface-container-low px-4 py-3 text-left transition-colors hover:bg-surface-container-high"><span className="flex items-center gap-3"><Users size={18} className="text-primary" aria-hidden="true" /><span><span className="block text-sm font-semibold text-on-surface">{number.format(kpis.totalAdherents)} adhérents</span><span className="block text-xs text-on-neutral-soft">Accéder aux fiches membres</span></span></span><ArrowRight size={16} className="text-on-neutral-soft" aria-hidden="true" /></button>
+              <button type="button" onClick={() => onNavigate('exemplaires')} className="text-sm font-semibold text-primary hover:underline">Consulter les exemplaires</button>
+            </div>
+          </article>
         </div>
       </section>
-    </>
+    </div>
   )
 }
