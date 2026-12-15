@@ -16,7 +16,8 @@ import { AdministrationPage } from './pages/AdministrationPage'
 import { EspaceAdherentPage } from './pages/EspaceAdherentPage'
 import { ProfilPage } from './pages/ProfilPage'
 import { apiGet, apiGetCurrentUser, apiLogout, clearAccessToken } from './api'
-import type { PageId, SessionUser, DashboardData } from './types'
+import { setAppearance } from './components/Appearance'
+import type { PageId, SessionUser, DashboardData, ProfilUtilisateur } from './types'
 
 const PAGE_PATHS: Record<PageId, string> = {
   'tableau-de-bord': '/tableau-de-bord',
@@ -145,6 +146,16 @@ function ShellProvider({ children }: { children: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
 
+  const loadAppearance = useCallback(async () => {
+    try {
+      const profile = await apiGet<ProfilUtilisateur>('/api/profil')
+      setAppearance({ mode: profile.theme, lang: profile.langue, palette: profile.palette })
+    } catch (error) {
+      // localStorage already applied the last saved appearance; keep it when offline.
+      console.warn('Impossible de charger les préférences visuelles du profil :', error)
+    }
+  }, [])
+
   const loadDashboard = useCallback(async () => {
     try {
       const data = await apiGet<DashboardData>('/api/dashboard')
@@ -161,19 +172,25 @@ function ShellProvider({ children }: { children: ReactNode }) {
       return
     }
     apiGetCurrentUser()
-      .then(setUser)
+      .then(currentUser => {
+        setUser(currentUser)
+        void loadAppearance()
+      })
       .catch((error: Error) => {
         clearAccessToken()
         console.error('Impossible de restaurer la session :', error)
       })
       .finally(() => setAuthLoading(false))
-  }, [])
+  }, [loadAppearance])
 
   useEffect(() => {
-    const refreshProfile = () => apiGetCurrentUser().then(setUser).catch((error: Error) => console.error('Impossible de rafraîchir le profil :', error))
+    const refreshProfile = () => {
+      apiGetCurrentUser().then(setUser).catch((error: Error) => console.error('Impossible de rafraîchir le profil :', error))
+      void loadAppearance()
+    }
     window.addEventListener('bibu:profile-updated', refreshProfile)
     return () => window.removeEventListener('bibu:profile-updated', refreshProfile)
-  }, [])
+  }, [loadAppearance])
 
   useEffect(() => {
     if (user && user.role !== 'ADHERENT' && user.privileges.includes('VOIR_TABLEAU')) loadDashboard()
@@ -181,13 +198,14 @@ function ShellProvider({ children }: { children: ReactNode }) {
 
   const handleLogin = useCallback((u: SessionUser) => {
     setUser(u)
+    void loadAppearance()
     const from = (location.state as { from?: Location })?.from?.pathname
     if (u.role === 'ADHERENT') {
       navigate(from || '/portail-adherent', { replace: true })
     } else {
       navigate(from || '/tableau-de-bord', { replace: true })
     }
-  }, [location, navigate])
+  }, [loadAppearance, location, navigate])
 
   const handleLogout = useCallback(() => {
     setUser(null)

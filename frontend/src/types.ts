@@ -39,6 +39,9 @@ export interface ProfilUtilisateur {
   adresse: string | null
   alertesRetards: boolean
   alertesReservations: boolean
+  theme: 'light' | 'dark' | 'system'
+  langue: 'fr' | 'en' | 'ar'
+  palette: 'ocean' | 'indigo' | 'terracotta'
 }
 
 export interface AuteurLink {

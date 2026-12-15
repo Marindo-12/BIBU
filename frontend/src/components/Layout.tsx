@@ -1,12 +1,13 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   ArrowLeftRight, Bell, BookCopy, Bookmark, ChartNoAxesCombined, ChevronLeft, ChevronRight, CircleUserRound,
-  LayoutDashboard, LibraryBig, LogOut, Menu, Palette, Search, Settings2, UserPen, Users, X,
+  LayoutDashboard, LibraryBig, LogOut, Menu, Moon, Search, Settings2, Sun, UserPen, Users, X, Check,
 } from 'lucide-react'
 
 import type { PageId, PortailAdherentData, SessionUser } from '../types'
-import { apiGet } from '../api'
+import { apiGet, apiPut } from '../api'
+import type { ProfilUtilisateur } from '../types'
 import { PALETTES, useAppearance, type Lang, type Mode, type PaletteId } from './Appearance'
 
 interface LayoutProps {
@@ -33,87 +34,116 @@ const PATH_TO_PAGE: Record<string, PageId> = {
 const PANEL = 'bg-surface border border-outline rounded-2xl shadow-xl'
 const ICON_BTN = 'relative w-10 h-10 rounded-xl border border-outline bg-surface text-primary flex items-center justify-center hover:bg-surface-container-low transition-colors'
 
-/* Sélecteur segmenté réutilisable (thème, langue) */
-function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (id: T) => void }) {
+/* Menu déroulant générique : un bouton, un panneau */
+function Dropdown({ label, trigger, children }: { label: string; trigger: ReactNode; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
+
   return (
-    <div className="grid auto-cols-fr grid-flow-col gap-1 p-1 rounded-xl bg-surface-container-low">
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          aria-pressed={value === o.id}
-          onClick={() => onChange(o.id)}
-          className={`h-8 rounded-lg text-xs font-semibold transition-colors ${value === o.id ? 'bg-surface text-primary shadow-sm' : 'text-on-neutral-soft hover:text-on-surface'}`}
-        >
-          {o.label}
-        </button>
-      ))}
+    <div className="relative">
+      <button type="button" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen((v) => !v)} className={ICON_BTN}>
+        {trigger}
+      </button>
+      {open && (
+        <>
+          <button type="button" aria-label="Fermer" className="fixed inset-0 z-30 cursor-default" onClick={close} />
+          <div className={`${PANEL} absolute end-0 top-full mt-3 w-52 p-1.5 z-40 flex flex-col gap-0.5`}>{children(close)}</div>
+        </>
+      )}
     </div>
   )
 }
 
-function AppearanceMenu() {
-  const { mode, lang, palette, t, set } = useAppearance()
-  const [open, setOpen] = useState(false)
+function Option({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`flex items-center gap-3 w-full h-10 px-3 rounded-xl text-sm text-start transition-colors ${active ? 'bg-accent-soft text-on-accent-soft font-semibold' : 'text-on-surface hover:bg-surface-container-low'}`}
+    >
+      <span className="flex-1 flex items-center gap-3">{children}</span>
+      {active && <Check size={15} />}
+    </button>
+  )
+}
+
+function Swatch({ id }: { id: PaletteId }) {
+  const p = PALETTES[id].light
+  return (
+    <span className="flex h-5 w-5 shrink-0 overflow-hidden rounded-full ring-1 ring-outline">
+      <span className="flex-1" style={{ background: p.primary }} />
+      <span className="flex-1" style={{ background: p.accent }} />
+    </span>
+  )
+}
+
+function usePersistAppearance() {
+  const { set } = useAppearance()
+  const saveQueue = useRef<Promise<void>>(Promise.resolve())
+
+  return (patch: Partial<{ mode: Mode; lang: Lang; palette: PaletteId }>) => {
+    set(patch)
+    saveQueue.current = saveQueue.current.catch(() => {}).then(async () => {
+      const profile = await apiGet<ProfilUtilisateur>('/api/profil')
+      await apiPut<ProfilUtilisateur>('/api/profil', {
+        ...profile,
+        theme: patch.mode ?? profile.theme,
+        langue: patch.lang ?? profile.langue,
+        palette: patch.palette ?? profile.palette,
+      })
+    }).catch(() => {
+      // localStorage remains the offline fallback.
+    })
+  }
+}
+
+/* 1) Mode sombre : un simple bouton bascule */
+function ThemeToggle() {
+  const { mode, t } = useAppearance()
+  const updateAppearance = usePersistAppearance()
+  const dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  const label = dark ? t.toLight : t.toDark
 
   return (
-    <div className="relative">
-      <button type="button" aria-label={t.appearance} aria-expanded={open} onClick={() => setOpen((v) => !v)} className={ICON_BTN}>
-        <Palette size={18} />
-      </button>
+    <button type="button" aria-label={label} title={label} onClick={() => updateAppearance({ mode: dark ? 'light' : 'dark' })} className={ICON_BTN}>
+      {dark ? <Sun size={18} /> : <Moon size={18} />}
+    </button>
+  )
+}
 
-      {open && (
-        <>
-          <button type="button" aria-label={t.close} className="fixed inset-0 z-30 cursor-default" onClick={() => setOpen(false)} />
-          <div className={`${PANEL} absolute end-0 top-full mt-3 w-[min(300px,calc(100vw-32px))] p-4 z-40 flex flex-col gap-4`}>
-            <h3 className="text-sm font-bold text-primary">{t.appearance}</h3>
+/* 2) Langue */
+const LANGS: { id: Lang; label: string }[] = [
+  { id: 'fr', label: 'Français' },
+  { id: 'en', label: 'English' },
+  { id: 'ar', label: 'العربية' },
+]
 
-            <div className="flex flex-col gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-on-neutral-soft">{t.theme}</span>
-              <Segmented<Mode>
-                value={mode}
-                onChange={(m) => set({ mode: m })}
-                options={[{ id: 'light', label: t.light }, { id: 'dark', label: t.dark }, { id: 'system', label: t.system }]}
-              />
-            </div>
+function LanguageMenu() {
+  const { lang, t } = useAppearance()
+  const updateAppearance = usePersistAppearance()
+  return (
+    <Dropdown label={t.language} trigger={<span className="text-xs font-bold uppercase">{lang}</span>}>
+      {(close) => LANGS.map((l) => (
+        <Option key={l.id} active={lang === l.id} onClick={() => { updateAppearance({ lang: l.id }); close() }}>{l.label}</Option>
+      ))}
+    </Dropdown>
+  )
+}
 
-            <div className="flex flex-col gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-on-neutral-soft">{t.language}</span>
-              <Segmented<Lang>
-                value={lang}
-                onChange={(l) => set({ lang: l })}
-                options={[{ id: 'fr', label: 'Français' }, { id: 'en', label: 'English' }, { id: 'ar', label: 'العربية' }]}
-              />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-on-neutral-soft">{t.palette}</span>
-              <div className="grid grid-cols-3 gap-2">
-                {(Object.keys(PALETTES) as PaletteId[]).map((id) => {
-                  const p = PALETTES[id].light
-                  const active = palette === id
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => set({ palette: id })}
-                      className={`flex flex-col items-center gap-2 p-2.5 rounded-xl border-2 transition-colors ${active ? 'border-accent bg-accent-soft' : 'border-outline hover:border-outline-strong'}`}
-                    >
-                      <span className="flex h-7 w-12 overflow-hidden rounded-full ring-1 ring-outline">
-                        <span className="flex-1" style={{ background: p.primary }} />
-                        <span className="flex-1" style={{ background: p.accent }} />
-                      </span>
-                      <span className="text-[11px] font-semibold text-on-surface">{PALETTES[id].label}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-    </div>
+/* 3) Système de couleurs */
+function PaletteMenu() {
+  const { palette, t } = useAppearance()
+  const updateAppearance = usePersistAppearance()
+  return (
+    <Dropdown label={t.palette} trigger={<Swatch id={palette} />}>
+      {(close) => (Object.keys(PALETTES) as PaletteId[]).map((id) => (
+        <Option key={id} active={palette === id} onClick={() => { updateAppearance({ palette: id }); close() }}>
+          <Swatch id={id} />
+          {PALETTES[id].label}
+        </Option>
+      ))}
+    </Dropdown>
   )
 }
 
@@ -204,20 +234,14 @@ export function Layout({
 
   const sidebarContent = (compact = false) => (
     <div className="flex flex-col h-full min-h-0">
-      <div className="h-1 shrink-0 bg-accent" />
-
-      {/* Marque : logo ENSA */}
+      {/* Logo ENSA seul, sans cadre ni texte */}
       <div className={`h-[76px] shrink-0 flex items-center border-b border-outline ${compact ? 'justify-center px-2' : 'px-5'}`}>
-        <button type="button" onClick={() => handleNavigate('tableau-de-bord')} className="flex items-center gap-3 min-w-0 group">
-          <span className="w-11 h-11 shrink-0 rounded-2xl bg-white p-1.5 ring-1 ring-outline shadow-sm overflow-hidden group-hover:scale-105 transition-transform">
-            <img src="/images/ensa.png" alt="ENSA" className="w-full h-full object-contain" />
-          </span>
-          {!compact && (
-            <span className="flex flex-col items-start min-w-0 leading-tight">
-              <span className="text-[15px] font-bold text-primary tracking-tight">{t.appName}</span>
-              <span className="text-[11px] font-bold tracking-[0.2em] text-accent">{t.appSub}</span>
-            </span>
-          )}
+        <button type="button" onClick={() => handleNavigate('tableau-de-bord')} aria-label="ENSA" className="flex items-center">
+          <img
+            src="/images/ensa.png"
+            alt="ENSA"
+            className={compact ? 'h-9 w-9 object-contain' : 'h-11 w-auto max-w-full object-contain'}
+          />
         </button>
       </div>
 
@@ -357,7 +381,9 @@ export function Layout({
                 </form>
               )}
 
-              <AppearanceMenu />
+              <ThemeToggle />
+              <LanguageMenu />
+              <PaletteMenu />
 
               {/* Notifications */}
               <div className="relative">

@@ -27,24 +27,23 @@ const NEUTRALS: Record<'light' | 'dark', Tokens> = {
 export const PALETTES: Record<PaletteId, { label: string; light: Tokens; dark: Tokens }> = {
   ocean: {
     label: 'Océan',
-    light: { primary: '#0b3a5b', 'on-primary': '#ffffff', accent: '#0d9488', 'on-accent': '#ffffff', 'accent-soft': '#ccfbf1', 'on-accent-soft': '#115e59' },
-    dark: { primary: '#7cc4f0', 'on-primary': '#08202f', accent: '#2dd4bf', 'on-accent': '#042f2c', 'accent-soft': '#12332f', 'on-accent-soft': '#99f6e4' },
+    light: { primary: '#0b3a5b', 'primary-hover': '#082f49', 'primary-active': '#06253a', 'on-primary': '#ffffff', accent: '#0d9488', 'accent-hover': '#0f766e', 'accent-active': '#115e59', 'on-accent': '#ffffff', 'accent-soft': '#ccfbf1', 'on-accent-soft': '#115e59' },
+    dark: { primary: '#7cc4f0', 'primary-hover': '#a5d7f7', 'primary-active': '#c6e5fa', 'on-primary': '#08202f', accent: '#2dd4bf', 'accent-hover': '#5eead4', 'accent-active': '#99f6e4', 'on-accent': '#042f2c', 'accent-soft': '#12332f', 'on-accent-soft': '#99f6e4' },
   },
   indigo: {
     label: 'Indigo',
-    light: { primary: '#312e81', 'on-primary': '#ffffff', accent: '#7c3aed', 'on-accent': '#ffffff', 'accent-soft': '#ede9fe', 'on-accent-soft': '#5b21b6' },
-    dark: { primary: '#a5b4fc', 'on-primary': '#1e1b4b', accent: '#a78bfa', 'on-accent': '#1e1b4b', 'accent-soft': '#2a2150', 'on-accent-soft': '#ddd6fe' },
+    light: { primary: '#312e81', 'primary-hover': '#272566', 'primary-active': '#1e1b4b', 'on-primary': '#ffffff', accent: '#7c3aed', 'accent-hover': '#6d28d9', 'accent-active': '#5b21b6', 'on-accent': '#ffffff', 'accent-soft': '#ede9fe', 'on-accent-soft': '#5b21b6' },
+    dark: { primary: '#a5b4fc', 'primary-hover': '#c7d2fe', 'primary-active': '#e0e7ff', 'on-primary': '#1e1b4b', accent: '#a78bfa', 'accent-hover': '#c4b5fd', 'accent-active': '#ddd6fe', 'on-accent': '#1e1b4b', 'accent-soft': '#2a2150', 'on-accent-soft': '#ddd6fe' },
   },
   terracotta: {
     label: 'Terracotta',
-    light: { primary: '#7c2d12', 'on-primary': '#ffffff', accent: '#ea580c', 'on-accent': '#ffffff', 'accent-soft': '#ffedd5', 'on-accent-soft': '#9a3412' },
-    dark: { primary: '#fdba74', 'on-primary': '#2a1206', accent: '#fb923c', 'on-accent': '#2a1206', 'accent-soft': '#3a2010', 'on-accent-soft': '#fed7aa' },
+    light: { primary: '#7c2d12', 'primary-hover': '#65240e', 'primary-active': '#4c1d0b', 'on-primary': '#ffffff', accent: '#ea580c', 'accent-hover': '#c2410c', 'accent-active': '#9a3412', 'on-accent': '#ffffff', 'accent-soft': '#ffedd5', 'on-accent-soft': '#9a3412' },
+    dark: { primary: '#fdba74', 'primary-hover': '#fed7aa', 'primary-active': '#ffedd5', 'on-primary': '#2a1206', accent: '#fb923c', 'accent-hover': '#fdba74', 'accent-active': '#fed7aa', 'on-accent': '#2a1206', 'accent-soft': '#3a2010', 'on-accent-soft': '#fed7aa' },
   },
 }
 
 /* ---------- Traductions du Layout ---------- */
 const fr = {
-  appName: 'Bibliothèque', appSub: 'ENSA',
   overview: 'Vue générale', documents: 'Gestion documentaire', circulation: 'Circulation', people: 'Gestion des personnes',
   pilot: 'Pilotage', pilotAdmin: 'Pilotage & Administration',
   dashboard: 'Tableau de bord', catalogue: 'Catalogue', copies: 'Exemplaires', authors: 'Auteurs',
@@ -52,7 +51,7 @@ const fr = {
   administration: 'Administration', mySpace: 'Mon espace', profile: 'Mon profil', logout: 'Déconnexion',
   search: 'Rechercher...', notifications: 'Notifications', notifSub: 'Alertes de la bibliothèque',
   openMenu: 'Ouvrir le menu', closeMenu: 'Fermer le menu', expand: 'Développer', collapse: 'Réduire', close: 'Fermer',
-  appearance: 'Apparence', theme: 'Thème', light: 'Clair', dark: 'Sombre', system: 'Auto', language: 'Langue', palette: 'Couleurs',
+  appearance: 'Apparence', toDark: 'Mode sombre', toLight: 'Mode clair', theme: 'Thème', light: 'Clair', dark: 'Sombre', system: 'Auto', language: 'Langue', palette: 'Couleurs',
   overdueTitle: (n: number) => `${n} emprunt(s) en retard`, overdueHint: 'Vérifier les relances et retours.',
   resTitle: (n: number) => `${n} réservation(s) active(s)`, resHint: 'Consulter la file FIFO.',
   memberLate: (n: number) => `${n} prêt(s) en retard · Voir mon espace`,
@@ -62,7 +61,6 @@ const fr = {
 type Dict = typeof fr
 
 const en: Dict = {
-  appName: 'Library', appSub: 'ENSA',
   overview: 'Overview', documents: 'Collection', circulation: 'Circulation', people: 'People',
   pilot: 'Insights', pilotAdmin: 'Insights & Admin',
   dashboard: 'Dashboard', catalogue: 'Catalogue', copies: 'Copies', authors: 'Authors',
@@ -70,7 +68,7 @@ const en: Dict = {
   administration: 'Administration', mySpace: 'My space', profile: 'My profile', logout: 'Log out',
   search: 'Search...', notifications: 'Notifications', notifSub: 'Library alerts',
   openMenu: 'Open menu', closeMenu: 'Close menu', expand: 'Expand', collapse: 'Collapse', close: 'Close',
-  appearance: 'Appearance', theme: 'Theme', light: 'Light', dark: 'Dark', system: 'Auto', language: 'Language', palette: 'Colors',
+  appearance: 'Appearance', toDark: 'Dark mode', toLight: 'Light mode', theme: 'Theme', light: 'Light', dark: 'Dark', system: 'Auto', language: 'Language', palette: 'Colors',
   overdueTitle: (n) => `${n} overdue loan(s)`, overdueHint: 'Check reminders and returns.',
   resTitle: (n) => `${n} active reservation(s)`, resHint: 'View the queue.',
   memberLate: (n) => `${n} overdue loan(s) · See my space`,
@@ -79,7 +77,6 @@ const en: Dict = {
 }
 
 const ar: Dict = {
-  appName: 'المكتبة', appSub: 'ENSA',
   overview: 'نظرة عامة', documents: 'تدبير الوثائق', circulation: 'الإعارة', people: 'تدبير الأشخاص',
   pilot: 'القيادة', pilotAdmin: 'القيادة والإدارة',
   dashboard: 'لوحة القيادة', catalogue: 'الفهرس', copies: 'النسخ', authors: 'المؤلفون',
@@ -87,7 +84,7 @@ const ar: Dict = {
   administration: 'الإدارة', mySpace: 'فضائي', profile: 'ملفي الشخصي', logout: 'تسجيل الخروج',
   search: 'بحث...', notifications: 'الإشعارات', notifSub: 'تنبيهات المكتبة',
   openMenu: 'فتح القائمة', closeMenu: 'إغلاق القائمة', expand: 'توسيع', collapse: 'طي', close: 'إغلاق',
-  appearance: 'المظهر', theme: 'النمط', light: 'فاتح', dark: 'داكن', system: 'تلقائي', language: 'اللغة', palette: 'الألوان',
+  appearance: 'المظهر', toDark: 'الوضع الداكن', toLight: 'الوضع الفاتح', theme: 'النمط', light: 'فاتح', dark: 'داكن', system: 'تلقائي', language: 'اللغة', palette: 'الألوان',
   overdueTitle: (n) => `${n} إعارة متأخرة`, overdueHint: 'تحقق من التذكيرات والإرجاعات.',
   resTitle: (n) => `${n} حجز نشط`, resHint: 'عرض قائمة الانتظار.',
   memberLate: (n) => `${n} إعارة متأخرة · فضائي`,
@@ -100,7 +97,14 @@ export const LOCALES: Record<Lang, string> = { fr: 'fr-FR', en: 'en-US', ar: 'ar
 
 /* ---------- Store (localStorage) : aucun Provider nécessaire ---------- */
 function load(): Prefs {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return DEFAULTS }
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>
+    return {
+      mode: stored.mode === 'light' || stored.mode === 'dark' || stored.mode === 'system' ? stored.mode : DEFAULTS.mode,
+      lang: stored.lang === 'fr' || stored.lang === 'en' || stored.lang === 'ar' ? stored.lang : DEFAULTS.lang,
+      palette: stored.palette === 'ocean' || stored.palette === 'indigo' || stored.palette === 'terracotta' ? stored.palette : DEFAULTS.palette,
+    }
+  } catch { return DEFAULTS }
 }
 
 let prefs: Prefs = typeof window === 'undefined' ? DEFAULTS : load()
