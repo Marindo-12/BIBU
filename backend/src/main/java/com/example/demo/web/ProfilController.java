@@ -7,6 +7,7 @@ import com.example.demo.security.AppareilFiableService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -31,13 +32,19 @@ public class ProfilController {
     public record ProfilDTO(Integer id, String identifiant, String nom, String prenom, String email,
                             String role, Integer adherentId, String numeroInscription,
                             String categorie, String statutAdherent, String telephone, String adresse,
-                            boolean alertesRetards, boolean alertesReservations) {}
+                            boolean alertesRetards, boolean alertesReservations,
+                            String theme, String langue, String palette) {}
     public record ProfilRequest(@NotBlank @Size(max = 100) String nom,
                                 @NotBlank @Size(max = 100) String prenom,
                                 @NotBlank @Email @Size(max = 100) String email,
                                 @Size(max = 20) String telephone,
                                 @Size(max = 255) String adresse,
-                                boolean alertesRetards, boolean alertesReservations) {}
+                                boolean alertesRetards, boolean alertesReservations,
+                                @Pattern(regexp = "light|dark|system") String theme,
+                                @Pattern(regexp = "fr|en|ar") String langue,
+                                @Pattern(regexp = "ocean|indigo|terracotta") String palette) {}
+    private record Preferences(boolean alertesRetards, boolean alertesReservations,
+                               String theme, String langue, String palette) {}
     public record MotDePasseRequest(@NotBlank String motDePasseActuel,
                                    @NotBlank @Size(min = 12, max = 72) String nouveauMotDePasse) {}
 
@@ -68,11 +75,15 @@ public class ProfilController {
             adherent.setAdresse(clean(request.adresse()));
         }
         utilisateurs.save(user);
-        jdbc.sql("INSERT INTO preference_notification (id_utilisateur, alertes_retards, alertes_reservations) " +
-                        "VALUES (:id, :retards, :reservations) ON DUPLICATE KEY UPDATE " +
-                        "alertes_retards = VALUES(alertes_retards), alertes_reservations = VALUES(alertes_reservations)")
+        jdbc.sql("INSERT INTO preference_notification " +
+                        "(id_utilisateur, alertes_retards, alertes_reservations, theme, langue, palette) " +
+                        "VALUES (:id, :retards, :reservations, :theme, :langue, :palette) " +
+                        "ON DUPLICATE KEY UPDATE " +
+                        "alertes_retards = VALUES(alertes_retards), alertes_reservations = VALUES(alertes_reservations), " +
+                        "theme = VALUES(theme), langue = VALUES(langue), palette = VALUES(palette)")
                 .param("id", user.getId()).param("retards", request.alertesRetards())
-                .param("reservations", request.alertesReservations()).update();
+                .param("reservations", request.alertesReservations()).param("theme", request.theme())
+                .param("langue", request.langue()).param("palette", request.palette()).update();
         return dto(user);
     }
 
@@ -103,17 +114,19 @@ public class ProfilController {
 
     private ProfilDTO dto(Utilisateur user) {
         Adherent a = user.getAdherent();
-        Map<String, Object> prefs = jdbc.sql("SELECT alertes_retards, alertes_reservations FROM preference_notification WHERE id_utilisateur = :id")
-                .param("id", user.getId()).query((rs, row) -> Map.<String, Object>of(
-                        "retards", rs.getBoolean("alertes_retards"),
-                        "reservations", rs.getBoolean("alertes_reservations"))).optional().orElse(Map.of());
+        Preferences prefs = jdbc.sql("SELECT alertes_retards, alertes_reservations, theme, langue, palette " +
+                        "FROM preference_notification WHERE id_utilisateur = :id")
+                .param("id", user.getId()).query((rs, row) -> new Preferences(
+                        rs.getBoolean("alertes_retards"), rs.getBoolean("alertes_reservations"),
+                        rs.getString("theme"), rs.getString("langue"), rs.getString("palette")))
+                .optional().orElse(new Preferences(true, true, "system", "fr", "ocean"));
         return new ProfilDTO(user.getId(), user.getIdentifiant(), user.getNom(), user.getPrenom(), user.getEmail(),
                 user.getRole().name(), a == null ? null : a.getId(),
                 a == null ? null : a.getNumeroInscription(),
                 a == null || a.getCategorie() == null ? user.getRole().name() : a.getCategorie().getNomCategorie(),
                 a == null || a.getStatutAdherent() == null ? null : a.getStatutAdherent().name(),
                 a == null ? null : a.getTelephone(), a == null ? null : a.getAdresse(),
-                !Boolean.FALSE.equals(prefs.get("retards")), !Boolean.FALSE.equals(prefs.get("reservations")));
+                prefs.alertesRetards(), prefs.alertesReservations(), prefs.theme(), prefs.langue(), prefs.palette());
     }
 
     private static String clean(String value) { return value == null || value.isBlank() ? null : value.trim(); }
