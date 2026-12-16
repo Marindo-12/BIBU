@@ -11,6 +11,7 @@ import com.example.demo.repository.ExemplaireRepository;
 import com.example.demo.repository.OuvrageRepository;
 import com.example.demo.repository.ReservationRepository;
 import com.example.demo.service.EmpruntService;
+import com.example.demo.service.ReservationService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -35,6 +36,7 @@ public class ReservationController {
     private final ExemplaireRepository exemplaireRepository;
     private final JdbcClient jdbc;
     private final EmpruntService empruntService;
+    private final ReservationService reservationService;
 
     public record ReservationDTO(
             Integer id,
@@ -43,6 +45,7 @@ public class ReservationController {
             String titreOuvrage,
             Integer idAdherent,
             String adherentNom,
+            Integer idExemplaire,
             LocalDateTime dateReservation,
             StatutReservation statutReservation,
             String codeBarresAttribue,
@@ -52,7 +55,8 @@ public class ReservationController {
 
     public record CreateReservationRequest(
             @Positive Integer idAdherent,
-            @NotNull @Positive Integer idOuvrage
+            @NotNull @Positive Integer idOuvrage,
+            @Positive Integer idExemplaire
     ) {}
 
     @GetMapping
@@ -65,6 +69,7 @@ public class ReservationController {
                 SELECT r.id_reservation, r.id_ouvrage, o.titre AS titre_ouvrage,
                        r.id_adherent, CONCAT(a.nom, ' ', a.prenom) AS adherent_nom,
                        r.date_reservation, r.statut_reservation,
+                       e.id_exemplaire AS id_exemplaire,
                        e.code_barres AS code_barres_attribue,
                        r.date_expiration,
                        CASE
@@ -111,6 +116,7 @@ public class ReservationController {
                         rs.getString("titre_ouvrage"),
                         rs.getInt("id_adherent"),
                         rs.getString("adherent_nom"),
+                        rs.getObject("id_exemplaire", Integer.class),
                         rs.getObject("date_reservation", LocalDateTime.class),
                         StatutReservation.valueOf(rs.getString("statut_reservation")),
                         rs.getString("code_barres_attribue"),
@@ -152,38 +158,15 @@ public class ReservationController {
                 throw new IllegalArgumentException("Un adhérent ne peut réserver que pour son propre compte");
             }
         }
-        if (adherentId == null || !adherentRepository.existsById(adherentId)) {
-            throw new IllegalArgumentException("Adhérent introuvable");
-        }
-        final Integer reservationAdherentId = adherentId;
-        if (!ouvrageRepository.existsById(request.idOuvrage())) {
-            throw new IllegalArgumentException("Ouvrage introuvable");
-        }
-
-        // Vérifier si l'adhérent a déjà une réservation active pour cet ouvrage
-        boolean dejaReserve = reservationRepository.existsByAdherentIdAndOuvrageIdAndStatutReservationIn(
-                reservationAdherentId,
-                request.idOuvrage(),
-                List.of(StatutReservation.EN_ATTENTE, StatutReservation.DISPONIBLE));
-
-        if (dejaReserve) {
-            throw new IllegalArgumentException("Réservation déjà existante pour cet ouvrage");
-        }
-
-        Reservation reservation = new Reservation();
-        reservation.setAdherent(adherentRepository.getReferenceById(reservationAdherentId));
-        reservation.setOuvrage(ouvrageRepository.getReferenceById(request.idOuvrage()));
-        reservation.setDateReservation(LocalDateTime.now());
-        reservation.setStatutReservation(StatutReservation.EN_ATTENTE);
-
-        Reservation saved = reservationRepository.save(reservation);
+        if (adherentId == null) throw new IllegalArgumentException("Adherent introuvable");
+        Reservation saved = reservationService.creer(request.idOuvrage(), adherentId, request.idExemplaire());
         return obtenir(saved.getId());
     }
 
     @PatchMapping("/{id}/remettre")
     @Transactional
     public ReservationDTO remettre(@PathVariable Integer id) {
-        Reservation reservation = reservationRepository.findById(id)
+        Reservation reservation = reservationRepository.findForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Réservation introuvable"));
 
         if (reservation.getStatutReservation() != StatutReservation.DISPONIBLE) {
@@ -210,23 +193,6 @@ public class ReservationController {
             throw new IllegalArgumentException("Un adhérent ne peut annuler que sa propre réservation");
         }
 
-        if (reservation.getStatutReservation() == StatutReservation.SATISFAITE
-                || reservation.getStatutReservation() == StatutReservation.ANNULEE
-                || reservation.getStatutReservation() == StatutReservation.EXPIREE) {
-            throw new IllegalArgumentException("Impossible d'annuler cette réservation");
-        }
-
-        reservation.setStatutReservation(StatutReservation.ANNULEE);
-        reservation.setDateAnnulation(LocalDateTime.now());
-
-        // Libérer l'exemplaire si assigné
-        if (reservation.getExemplaireAttribue() != null) {
-            Exemplaire exemplaire = reservation.getExemplaireAttribue();
-            exemplaire.setStatutExemplaire(StatutExemplaire.DISPONIBLE);
-            exemplaireRepository.save(exemplaire);
-            reservation.setExemplaireAttribue(null);
-        }
-
-        return obtenir(reservationRepository.save(reservation).getId());
+        return obtenir(reservationService.annuler(id).getId());
     }
 }

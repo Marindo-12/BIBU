@@ -17,6 +17,11 @@ public interface ExemplaireRepository extends JpaRepository<Exemplaire, Integer>
     Optional<Exemplaire> findForUpdate(@Param("id") Integer id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from Exemplaire e where e.ouvrage.id = :ouvrageId and e.statutExemplaire = :statut order by e.id")
+    List<Exemplaire> findAvailableForUpdate(@Param("ouvrageId") Integer ouvrageId,
+                                            @Param("statut") StatutExemplaire statut);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Exemplaire> findByCodeBarres(String codeBarres);
 
     boolean existsByCodeBarres(String codeBarres);
