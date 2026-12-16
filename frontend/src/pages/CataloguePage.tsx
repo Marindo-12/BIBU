@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { apiDelete, apiGet, apiPost, apiUploadCover, resolveApiAssetUrl } from '../api'
 import { BookCover } from '../components/BookCover'
+import { ModalShell } from '../components/ModalShell'
 import { CoverUploadField } from '../components/CoverUploadField'
 import type { BookshelfBook } from '../components/ui/beui-bookshelf'
 import { ImportOuvragesModal } from '../components/ImportOuvragesModal'
@@ -127,28 +128,14 @@ function Empty({ catalogueEmpty }: { catalogueEmpty: boolean }) {
 }
 
 function Modal({ title, onClose, children, alert, size = 'max-w-2xl' }: { title: string; onClose: () => void; children: ReactNode; alert?: boolean; size?: string }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div aria-hidden="true" className="absolute inset-0 bg-scrim" />
-      <section
-        role={alert ? 'alertdialog' : 'dialog'}
-        aria-modal="true"
-        aria-label={title}
-        className={`relative flex max-h-[90vh] w-full ${size} flex-col gap-5 overflow-y-auto rounded-2xl border border-outline bg-surface p-6 shadow-2xl`}
-      >
+    <ModalShell title={title} onClose={onClose} role={alert ? 'alertdialog' : 'dialog'} size={size}>
         <header className="flex items-center justify-between gap-4">
           <h2 className="font-headline text-headline-sm text-primary">{title}</h2>
           <IconButton label="Fermer" onClick={onClose}><X className="h-4 w-4" /></IconButton>
         </header>
         {children}
-      </section>
-    </div>
+    </ModalShell>
   )
 }
 

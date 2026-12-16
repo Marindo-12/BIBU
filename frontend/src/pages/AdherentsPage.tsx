@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { AlertCircle, Search, UserPlus, X } from 'lucide-react'
 import { apiGet, apiPatch, apiPost } from '../api'
+import { ModalShell } from '../components/ModalShell'
 import type { Adherent, CategorieProfil } from '../types'
 
 interface AdherentsPageProps {
@@ -291,8 +292,7 @@ export function AdherentsPage({ onRefreshShell }: AdherentsPageProps) {
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-scrim flex items-center justify-center p-gutter-md">
-          <div className="bg-surface border border-outline rounded-lg w-full max-w-lg p-gutter-xl shadow-lg flex flex-col gap-gutter-md">
+        <ModalShell title="Nouvel adhérent" onClose={() => setModalOpen(false)} size="max-w-lg">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">
               <h2 className="font-headline text-headline-md text-primary">Nouvel adhérent (ADHERENT)</h2>
               <button type="button" onClick={() => setModalOpen(false)} className="w-9 h-9 rounded-DEFAULT border border-outline flex items-center justify-center">
@@ -353,8 +353,7 @@ export function AdherentsPage({ onRefreshShell }: AdherentsPageProps) {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </ModalShell>
       )}
     </>
   )

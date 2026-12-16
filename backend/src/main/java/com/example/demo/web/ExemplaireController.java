@@ -5,13 +5,16 @@ import com.example.demo.entity.Exemplaire;
 import com.example.demo.entity.StatutExemplaire;
 import com.example.demo.repository.ExemplaireRepository;
 import com.example.demo.repository.OuvrageRepository;
+import com.example.demo.service.RegleMetierException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -147,12 +150,13 @@ public class ExemplaireController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     public ExemplaireDTO creer(@Valid @RequestBody CreateExemplaireRequest request) {
         if (!ouvrageRepository.existsById(request.idOuvrage())) {
             throw new IllegalArgumentException("Ouvrage introuvable");
         }
         if (exemplaireRepository.existsByCodeBarres(request.codeBarres())) {
-            throw new IllegalArgumentException("Code-barres déjà utilisé");
+            throw codeBarresUtilise();
         }
 
         Exemplaire exemplaire = new Exemplaire();
@@ -166,11 +170,12 @@ public class ExemplaireController {
         exemplaire.setPrixAcquisition(request.prixAcquisition());
         exemplaire.setStatutExemplaire(StatutExemplaire.DISPONIBLE);
 
-        Exemplaire saved = exemplaireRepository.save(exemplaire);
+        Exemplaire saved = saveUniqueCode(exemplaire);
         return obtenir(saved.getId());
     }
 
     @PutMapping("/{id}")
+    @Transactional
     public ExemplaireDTO modifier(@PathVariable Integer id, @Valid @RequestBody UpdateExemplaireRequest request) {
         Exemplaire exemplaire = exemplaireRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Exemplaire introuvable"));
@@ -183,7 +188,7 @@ public class ExemplaireController {
         }
         if (request.codeBarres() != null && !request.codeBarres().equals(exemplaire.getCodeBarres())) {
             if (exemplaireRepository.existsByCodeBarres(request.codeBarres())) {
-                throw new IllegalArgumentException("Code-barres déjà utilisé");
+                throw codeBarresUtilise();
             }
             exemplaire.setCodeBarres(request.codeBarres());
         }
@@ -193,12 +198,34 @@ public class ExemplaireController {
         if (request.prixAcquisition() != null) exemplaire.setPrixAcquisition(request.prixAcquisition());
         if (request.statutExemplaire() != null) exemplaire.setStatutExemplaire(request.statutExemplaire());
 
-        Exemplaire saved = exemplaireRepository.save(exemplaire);
+        Exemplaire saved = saveUniqueCode(exemplaire);
         return obtenir(saved.getId());
     }
 
     @PatchMapping("/{id}")
     public ExemplaireDTO patcher(@PathVariable Integer id, @RequestBody UpdateExemplaireRequest request) {
         return modifier(id, request);
+    }
+
+    private static RegleMetierException codeBarresUtilise() {
+        return new RegleMetierException(HttpStatus.CONFLICT,
+                "Ce code-barres est d\u00e9j\u00e0 utilis\u00e9 par un autre exemplaire.");
+    }
+
+    private Exemplaire saveUniqueCode(Exemplaire exemplaire) {
+        try {
+            return exemplaireRepository.saveAndFlush(exemplaire);
+        } catch (DataIntegrityViolationException exception) {
+            if (violationCodeBarres(exception)) throw codeBarresUtilise();
+            throw exception;
+        }
+    }
+
+    private static boolean violationCodeBarres(Throwable exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            String message = cause.getMessage();
+            if (message != null && message.toLowerCase().contains("code_barres")) return true;
+        }
+        return false;
     }
 }

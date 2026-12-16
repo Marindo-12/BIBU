@@ -3,6 +3,7 @@ import { ArrowLeft, Bookmark, Pencil, Plus, X } from 'lucide-react'
 import { apiGet, apiPost, apiPut, apiUploadCover } from '../api'
 import { BookCover } from '../components/BookCover'
 import { CoverUploadField } from '../components/CoverUploadField'
+import { ModalShell } from '../components/ModalShell'
 import type { Adherent, OuvrageDetail, SessionUser } from '../types'
 
 interface DetailOuvragePageProps {
@@ -320,8 +321,7 @@ export function DetailOuvragePage({
 
       {/* Reserve Modal */}
       {reserveModalOpen && (
-        <div className="fixed inset-0 z-50 bg-scrim flex items-center justify-center p-gutter-md">
-          <div className="bg-surface border border-outline rounded-lg w-full max-w-md p-gutter-xl shadow-lg flex flex-col gap-gutter-md">
+        <ModalShell title="Réserver cet ouvrage" onClose={() => setReserveModalOpen(false)} size="max-w-md">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">
               <h2 className="font-headline text-headline-md text-primary">Réserver cet ouvrage</h2>
               <button type="button" onClick={() => setReserveModalOpen(false)} className="w-9 h-9 rounded-DEFAULT border border-outline flex items-center justify-center">
@@ -363,14 +363,12 @@ export function DetailOuvragePage({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Edit Modal */}
       {editModalOpen && (
-        <div className="fixed inset-0 z-50 bg-scrim flex items-center justify-center p-gutter-md">
-          <div className="bg-surface border border-outline rounded-lg w-full max-w-lg p-gutter-xl shadow-lg flex flex-col gap-gutter-md">
+        <ModalShell title="Modifier la fiche ouvrage" onClose={() => setEditModalOpen(false)} size="max-w-lg">
             <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">
               <h2 className="font-headline text-headline-md text-primary">Modifier la fiche ouvrage</h2>
               <button type="button" onClick={() => setEditModalOpen(false)} className="w-9 h-9 rounded-DEFAULT border border-outline flex items-center justify-center">
@@ -400,8 +398,7 @@ export function DetailOuvragePage({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </ModalShell>
       )}
     </>
   )

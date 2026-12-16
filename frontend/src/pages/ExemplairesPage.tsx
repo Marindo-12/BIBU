@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Barcode, ChevronDown, Pencil, Plus, Search, X } from 'lucide-react'
-import { apiGet, apiPatch, apiPost } from '../api'
+import { ApiError, apiGet, apiPatch, apiPost } from '../api'
+import { AnimatedErrorToast } from '../components/AnimatedErrorToast'
 import { BookCover } from '../components/BookCover'
+import { ModalShell } from '../components/ModalShell'
 import type { Exemplaire, Ouvrage } from '../types'
 
 type Etat = Exemplaire['etat']
@@ -37,16 +39,8 @@ function StatusBadge({ statut }: { statut: Statut }) {
 }
 
 function Modal({ title, onClose, children, size = 'max-w-lg' }: { title: string; onClose: () => void; children: ReactNode; size?: string }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div aria-hidden="true" className="absolute inset-0 bg-black/50" />
-      <section role="dialog" aria-modal="true" aria-label={title} className={`relative flex max-h-[90vh] w-full ${size} flex-col gap-5 overflow-y-auto rounded-2xl border border-outline bg-surface p-6 shadow-2xl`}>
+    <ModalShell title={title} onClose={onClose} size={size}>
         <header className="flex items-center justify-between gap-4">
           <h2 className="font-headline text-headline-sm text-primary">{title}</h2>
           <button type="button" aria-label="Fermer" onClick={onClose} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-outline text-on-neutral-soft hover:bg-surface-container-low hover:text-primary">
@@ -54,8 +48,7 @@ function Modal({ title, onClose, children, size = 'max-w-lg' }: { title: string;
           </button>
         </header>
         {children}
-      </section>
-    </div>
+    </ModalShell>
   )
 }
 
@@ -142,6 +135,10 @@ export function ExemplairesPage() {
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [editItem, setEditItem] = useState<Row | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [codeError, setCodeError] = useState<string | null>(null)
+  const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
+  const toastId = useRef(0)
+  const codeInputRef = useRef<HTMLInputElement>(null)
   const [loading, setLoading] = useState(true)
 
   const [newOuvrageId, setNewOuvrageId] = useState('')
@@ -218,8 +215,24 @@ export function ExemplairesPage() {
   const addOuvrage = ouvrages.find((o) => String(o.id) === newOuvrageId)
 
   function openAdd() {
+    setCodeError(null)
     if (selected) setNewOuvrageId(String(selected.id))
     setAddModalOpen(true)
+  }
+
+  const closeToast = useCallback(() => setToast(null), [])
+
+  function showActionError(value: unknown) {
+    const apiError = value instanceof ApiError ? value : null
+    const message = apiError?.status === 403
+      ? 'Votre compte ne dispose pas du droit de gérer le catalogue. Demandez cet accès à un administrateur.'
+      : value instanceof Error ? value.message : 'Une erreur est survenue pendant l’enregistrement.'
+    if (apiError?.status === 409 && /code.?barres/i.test(apiError.message)) {
+      setCodeError(apiError.message)
+      codeInputRef.current?.focus()
+    }
+    toastId.current += 1
+    setToast({ id: toastId.current, message })
   }
 
   function openEdit(row: Row) {
@@ -231,11 +244,11 @@ export function ExemplairesPage() {
 
   async function handleAdd(e: FormEvent) {
     e.preventDefault()
-    setError(null)
+    setCodeError(null)
     try {
       await apiPost('/api/exemplaires', {
         idOuvrage: Number(newOuvrageId),
-        codeBarres: newCode,
+        codeBarres: newCode.trim(),
         rayon: newRayon,
         etat: newEtat,
         prixAcquisition: Number(newPrix),
@@ -245,7 +258,7 @@ export function ExemplairesPage() {
       setAddModalOpen(false)
       load()
     } catch (err) {
-      setError((err as Error).message)
+      showActionError(err)
     }
   }
 
@@ -258,7 +271,7 @@ export function ExemplairesPage() {
       setEditItem(null)
       load()
     } catch (err) {
-      setError((err as Error).message)
+      showActionError(err)
     }
   }
 
@@ -267,6 +280,7 @@ export function ExemplairesPage() {
 
   return (
     <>
+      {toast && <AnimatedErrorToast key={toast.id} message={toast.message} onClose={closeToast} />}
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-headline text-headline-lg text-primary">Exemplaires</h1>
@@ -447,7 +461,18 @@ export function ExemplairesPage() {
               </div>
             </Field>
             <Field label="Code-barres unique *">
-              <input type="text" required value={newCode} onChange={(e) => setNewCode(e.target.value)} placeholder="EX-2026-0912" className={FIELD} />
+              <input
+                type="text"
+                required
+                ref={codeInputRef}
+                value={newCode}
+                aria-invalid={Boolean(codeError)}
+                aria-describedby={codeError ? 'exemplaire-code-error' : undefined}
+                onChange={(e) => { setNewCode(e.target.value); setCodeError(null) }}
+                placeholder="EX-2026-0912"
+                className={`${FIELD} ${codeError ? 'border-danger text-danger focus:border-danger focus:ring-danger' : ''}`}
+              />
+              {codeError && <span id="exemplaire-code-error" role="alert" className="text-sm font-medium text-danger">{codeError}</span>}
             </Field>
             <Field label="Rayon physique *">
               <input type="text" required value={newRayon} onChange={(e) => setNewRayon(e.target.value)} placeholder="Sciences — B2" className={FIELD} />

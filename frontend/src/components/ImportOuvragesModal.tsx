@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2, Download, FileJson2, LoaderCircle, Upload, X } from 'lucide-react'
 import { apiGet, apiPost, ApiError } from '../api'
+import { ModalShell } from './ModalShell'
 import type { Exemplaire, Ouvrage } from '../types'
 import { validateOuvragesImport } from '../utils/ouvrageImport'
 
@@ -146,17 +147,17 @@ export function ImportOuvragesModal({
     : 0
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-gutter-md"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !importing) onClose()
-      }}
+    <ModalShell
+      title="Importer des ouvrages"
+      onClose={onClose}
+      size="max-w-4xl"
+      panelClassName="gap-0 overflow-hidden p-0"
+      closeOnBackdrop={!importing}
+      closeOnEscape={!importing}
     >
       <section
-        role="dialog"
-        aria-modal="true"
         aria-labelledby="import-ouvrages-title"
-        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-outline bg-surface shadow-xl"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         <header className="flex items-start justify-between gap-gutter-md border-b border-outline px-gutter-lg py-gutter-md">
           <div>
@@ -366,6 +367,6 @@ export function ImportOuvragesModal({
           )}
         </footer>
       </section>
-    </div>
+    </ModalShell>
   )
 }

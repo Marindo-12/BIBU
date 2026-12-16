@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import { Plus, Search, X } from 'lucide-react'
 import { apiGet, apiPatch, apiPost } from '../api'
 import { BookCover } from '../components/BookCover'
+import { ModalShell } from '../components/ModalShell'
 import type { Adherent, Exemplaire, Ouvrage, ReservationRecord } from '../types'
 
 interface ReservationsPageProps {
@@ -42,16 +43,8 @@ const BTN = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 
 const SMALL_BTN = 'inline-flex h-8 items-center rounded-lg px-3 text-xs font-semibold transition-colors disabled:opacity-50'
 
 function Modal({ title, onClose, children, size = 'max-w-md' }: { title: string; onClose: () => void; children: ReactNode; size?: string }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div aria-hidden="true" className="absolute inset-0 bg-black/50" />
-      <section role="dialog" aria-modal="true" aria-label={title} className={`relative flex max-h-[90vh] w-full ${size} flex-col gap-5 overflow-y-auto rounded-2xl border border-outline bg-surface p-6 shadow-2xl`}>
+    <ModalShell title={title} onClose={onClose} size={size}>
         <header className="flex items-center justify-between gap-4">
           <h2 className="font-headline text-headline-sm text-primary">{title}</h2>
           <button type="button" aria-label="Fermer" onClick={onClose} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-outline text-on-neutral-soft hover:bg-surface-container-low hover:text-primary">
@@ -59,8 +52,7 @@ function Modal({ title, onClose, children, size = 'max-w-md' }: { title: string;
           </button>
         </header>
         {children}
-      </section>
-    </div>
+    </ModalShell>
   )
 }
 
