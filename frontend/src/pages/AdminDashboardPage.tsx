@@ -48,7 +48,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
 
   return <div className="space-y-6">
     <section className="flex flex-wrap items-end justify-between gap-4 rounded-2xl  p-5 sm:p-7">
-      <div><p className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-accent">BIBU · {text.admin}</p><h1 className="font-headline text-headline-xl text-primary">{text.overview}</h1><p className="mt-1 text-sm capitalize text-on-neutral-soft">{new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())} · {text.overviewSubtitle}</p></div>
+      <div><p className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-accent">SGBIB · {text.admin}</p><h1 className="font-headline text-headline-xl text-primary">{text.overview}</h1><p className="mt-1 text-sm capitalize text-on-neutral-soft">{new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())} · {text.overviewSubtitle}</p></div>
       <div className="flex flex-wrap gap-2"><button type="button" onClick={() => onNavigate('administration')} className="inline-flex h-10 items-center gap-2 rounded-xl border border-outline bg-surface px-4 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-low"><Settings2 size={16} aria-hidden="true" />{text.administration}</button><button type="button" onClick={() => onNavigate('emprunts-retours')} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-hover"><ArrowLeftRight size={16} aria-hidden="true" />{text.newLoan}</button></div>
     </section>
 

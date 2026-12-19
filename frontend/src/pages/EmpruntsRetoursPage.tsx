@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { AlertCircle, BookCheck, BookPlus, Check, CheckCircle2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { AlertCircle, BookCheck, BookPlus, CheckCircle2, Search } from 'lucide-react'
 import { apiGet, apiPatch, apiPost } from '../api'
 import type { Adherent, EmpruntRecord } from '../types'
 
@@ -8,18 +8,53 @@ interface EmpruntsRetoursPageProps {
   onRefreshShell: () => void
 }
 
+type Filter = 'ALL' | 'EN_COURS' | 'RETARD' | 'RETOURNE'
+type Feedback = { ok: boolean; text: string } | null
+
+const fmtDate = (iso: string, opts?: Intl.DateTimeFormatOptions) =>
+  new Date(iso).toLocaleDateString('fr-FR', opts)
+
+function FeedbackBanner({ feedback }: { feedback: Feedback }) {
+  if (!feedback) return null
+  return (
+    <div
+      role={feedback.ok ? 'status' : 'alert'}
+      className={`p-gutter-sm rounded-DEFAULT font-label text-label-md flex items-center gap-gutter-sm ${
+        feedback.ok ? 'bg-success-soft text-on-success-soft' : 'bg-danger-soft text-on-danger-soft'
+      }`}
+    >
+      {feedback.ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+      <span>{feedback.text}</span>
+    </div>
+  )
+}
+
+function PanelHeader({ icon, tone, title, hint }: { icon: ReactNode; tone: string; title: string; hint: string }) {
+  return (
+    <header className="flex items-center gap-gutter-sm border-b border-outline pb-gutter-sm">
+      <span className={`w-9 h-9 rounded-DEFAULT flex items-center justify-center ${tone}`}>{icon}</span>
+      <div>
+        <h2 className="font-headline text-headline-sm text-primary">{title}</h2>
+        <p className="font-label text-label-md text-on-neutral-soft">{hint}</p>
+      </div>
+    </header>
+  )
+}
+
 export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: EmpruntsRetoursPageProps) {
   const [adherents, setAdherents] = useState<Adherent[]>([])
   const [emprunts, setEmprunts] = useState<EmpruntRecord[]>([])
   const [selectedAdherentId, setSelectedAdherentId] = useState('')
   const [codeBarres, setCodeBarres] = useState(initialCodeBarres)
   const [returnCode, setReturnCode] = useState('')
-  const [filterTab, setFilterTab] = useState<'ALL' | 'EN_COURS' | 'RETARD' | 'RETOURNE'>('ALL')
-  const [loanFeedback, setLoanFeedback] = useState<{ ok: boolean; text: string } | null>(null)
-  const [returnFeedback, setReturnFeedback] = useState<{ ok: boolean; text: string } | null>(null)
+  const [filter, setFilter] = useState<Filter>('ALL')
+  const [search, setSearch] = useState('')
+  const [loanFeedback, setLoanFeedback] = useState<Feedback>(null)
+  const [returnFeedback, setReturnFeedback] = useState<Feedback>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
 
+  // Chargement unique : ne dépend plus de la saisie (évite un rechargement à chaque frappe).
   const load = useCallback(() => {
     Promise.all([apiGet<Adherent[]>('/api/adherents'), apiGet<EmpruntRecord[]>('/api/emprunts')])
       .then(([a, e]) => {
@@ -27,37 +62,72 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
         setAdherents(a ?? [])
         setEmprunts(e ?? [])
         setNowMs(Date.now())
-        if (!selectedAdherentId) {
-          if (a?.[0]) setSelectedAdherentId(String(a[0].id))
-        }
-        const firstOverdue = e?.find((l) => l.estEnRetard)
-        if (firstOverdue && !returnCode) setReturnCode(firstOverdue.codeBarres)
+        setSelectedAdherentId((prev) => prev || (a?.[0] ? String(a[0].id) : ''))
       })
       .catch((error: Error) => setLoadError(error.message))
-  }, [selectedAdherentId, returnCode])
+  }, [])
 
-  useEffect(load, [load])
+  useEffect(() => {
+    load()
+  }, [load])
 
   const selectedAdherent = useMemo(
     () => adherents.find((a) => String(a.id) === selectedAdherentId) ?? null,
     [adherents, selectedAdherentId],
   )
 
-  const returnLoanPreview = useMemo(() => {
-    const c = returnCode.trim().toUpperCase()
-    if (!c) return null
-    return emprunts.find((e) => e.codeBarres.toUpperCase() === c && e.statut === 'EN_COURS') ?? null
-  }, [emprunts, returnCode])
+  const counts = useMemo(
+    () => ({
+      ALL: emprunts.length,
+      EN_COURS: emprunts.filter((e) => e.statut === 'EN_COURS').length,
+      RETARD: emprunts.filter((e) => e.estEnRetard).length,
+      RETOURNE: emprunts.filter((e) => e.statut === 'RETOURNE').length,
+    }),
+    [emprunts],
+  )
 
-  const filteredEmprunts = useMemo(() => {
-    if (filterTab === 'EN_COURS') return emprunts.filter((e) => e.statut === 'EN_COURS')
-    if (filterTab === 'RETARD') return emprunts.filter((e) => e.estEnRetard)
-    if (filterTab === 'RETOURNE') return emprunts.filter((e) => e.statut === 'RETOURNE')
-    return emprunts
-  }, [emprunts, filterTab])
+  const returnCodeTrim = returnCode.trim().toUpperCase()
+  const returnLoanPreview = useMemo(
+    () =>
+      returnCodeTrim
+        ? emprunts.find((e) => e.codeBarres.toUpperCase() === returnCodeTrim && e.statut === 'EN_COURS') ?? null
+        : null,
+    [emprunts, returnCodeTrim],
+  )
+
+  const visibleEmprunts = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return emprunts.filter((e) => {
+      if (filter === 'EN_COURS' && e.statut !== 'EN_COURS') return false
+      if (filter === 'RETARD' && !e.estEnRetard) return false
+      if (filter === 'RETOURNE' && e.statut !== 'RETOURNE') return false
+      if (!q) return true
+      return [e.adherentNom, e.titreOuvrage, e.codeBarres].some((v) => v.toLowerCase().includes(q))
+    })
+  }, [emprunts, filter, search])
+
+  // Règles d'affichage du bouton « Valider »
+  const quotaFull = !!selectedAdherent && selectedAdherent.nbEmpruntsActifs >= selectedAdherent.quotaEmprunt
+  const loanBlockReason = !selectedAdherent
+    ? 'Choisissez un adhérent.'
+    : selectedAdherent.estBloque
+      ? 'Cet adhérent est bloqué : il ne peut pas emprunter.'
+      : quotaFull
+        ? 'Le quota d’emprunts de cet adhérent est atteint.'
+        : !codeBarres.trim()
+          ? 'Scannez ou saisissez le code-barres de l’exemplaire.'
+          : null
+
+  const quotaPct = selectedAdherent
+    ? Math.min(100, Math.round((selectedAdherent.nbEmpruntsActifs / Math.max(1, selectedAdherent.quotaEmprunt)) * 100))
+    : 0
+  const expectedReturnDate = selectedAdherent
+    ? new Date(nowMs + selectedAdherent.dureeEmpruntJours * 86400000).toLocaleDateString('fr-FR')
+    : '—'
 
   async function handleLoanSubmit(e: FormEvent) {
     e.preventDefault()
+    if (loanBlockReason) return
     setLoanFeedback(null)
     try {
       const res = await apiPost<{ dateRetourPrevue: string }>('/api/emprunts', {
@@ -65,8 +135,7 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
         codeBarres,
       })
       if (res) {
-        const dateStr = new Date(res.dateRetourPrevue).toLocaleDateString('fr-FR')
-        setLoanFeedback({ ok: true, text: `L'emprunt a été enregistré. Date de retour prévue : ${dateStr}.` })
+        setLoanFeedback({ ok: true, text: `Emprunt enregistré. Retour prévu le ${fmtDate(res.dateRetourPrevue)}.` })
         setCodeBarres('')
         load()
         onRefreshShell()
@@ -76,7 +145,9 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
     }
   }
 
-  async function handleReturnByCode() {
+  async function handleReturnByCode(e?: FormEvent) {
+    e?.preventDefault()
+    if (!returnCodeTrim) return
     setReturnFeedback(null)
     try {
       const res = await apiPost<{ fifoNotifie?: string | null }>('/api/emprunts/retour-code', { codeBarres: returnCode })
@@ -84,8 +155,8 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
         setReturnFeedback({
           ok: true,
           text: res.fifoNotifie
-            ? `Retour enregistré. Exemplaire réservé automatiquement pour ${res.fifoNotifie} (file FIFO).`
-            : 'Retour effectif enregistré. Exemplaire remis en rayon.',
+            ? `Retour enregistré. L’exemplaire est réservé pour ${res.fifoNotifie} (file d’attente).`
+            : 'Retour enregistré. L’exemplaire est remis en rayon.',
         })
         setReturnCode('')
         load()
@@ -104,8 +175,8 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
         setReturnFeedback({
           ok: true,
           text: res.fifoNotifie
-            ? `Retour enregistré. Réservation FIFO notifiée (${res.fifoNotifie}).`
-            : 'Retour effectif enregistré.',
+            ? `Retour enregistré. Réservation notifiée à ${res.fifoNotifie}.`
+            : 'Retour enregistré.',
         })
         load()
         onRefreshShell()
@@ -120,10 +191,7 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
     try {
       const res = await apiPatch<{ dateRetourPrevue: string }>(`/api/emprunts/${id}/prolonger`)
       if (res) {
-        setLoanFeedback({
-          ok: true,
-          text: `Emprunt prolongé jusqu'au ${new Date(res.dateRetourPrevue).toLocaleDateString('fr-FR')}.`,
-        })
+        setLoanFeedback({ ok: true, text: `Emprunt prolongé jusqu’au ${fmtDate(res.dateRetourPrevue)}.` })
         load()
       }
     } catch (err) {
@@ -131,44 +199,66 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
     }
   }
 
-  const overdueCount = emprunts.filter((e) => e.estEnRetard).length
-  const expectedReturnDate = selectedAdherent
-    ? new Date(nowMs + selectedAdherent.dureeEmpruntJours * 86400000).toLocaleDateString('fr-FR')
-    : '—'
+  const stats: { key: Filter; label: string; tone: string }[] = [
+    { key: 'ALL', label: 'Tous les emprunts', tone: 'text-primary' },
+    { key: 'EN_COURS', label: 'En cours', tone: 'text-primary' },
+    { key: 'RETARD', label: 'En retard', tone: 'text-danger' },
+    { key: 'RETOURNE', label: 'Retournés', tone: 'text-primary' },
+  ]
+
+  const inputCls =
+    'h-11 px-gutter-md rounded-DEFAULT border border-outline-strong bg-surface font-body text-body-md tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent'
 
   return (
     <>
       {loadError && (
-        <div className="p-gutter-sm px-gutter-md rounded-DEFAULT bg-danger-soft text-on-danger-soft font-label text-label-md" role="alert">
-          Impossible de charger les emprunts et adhérents : {loadError}
+        <div role="alert" className="p-gutter-sm px-gutter-md rounded-DEFAULT bg-danger-soft text-on-danger-soft font-label text-label-md">
+          Impossible de charger les emprunts et les adhérents : {loadError}
         </div>
       )}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
-        {/* New Loan Panel */}
-        <article className="lg:col-span-7 bg-surface border border-outline rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-          <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">
-            <div className="flex items-center gap-gutter-sm">
-              <span className="w-9 h-9 rounded-DEFAULT bg-accent-soft text-on-accent-soft flex items-center justify-center">
-                <BookPlus className="w-4 h-4" />
+
+      {/* 1. Vue d'ensemble : 4 chiffres, cliquables pour filtrer le registre */}
+      <section aria-label="Vue d’ensemble" className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+        {stats.map((s) => {
+          const active = filter === s.key
+          return (
+            <button
+              key={s.key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setFilter(s.key)}
+              className={`text-left rounded-md border p-gutter-md bg-surface flex flex-col gap-gutter-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+                active ? 'border-primary shadow-sm' : 'border-outline'
+              }`}
+            >
+              <span className="font-label text-label-md text-on-neutral-soft">{s.label}</span>
+              <span className={`font-headline text-headline-md tabular-nums ${s.key === 'RETARD' && counts.RETARD === 0 ? 'text-on-surface' : s.tone}`}>
+                {counts[s.key]}
               </span>
-              <div>
-                <h2 className="font-headline text-headline-sm text-primary">Enregistrer un nouvel emprunt</h2>
-                <p className="font-label text-label-md text-on-neutral-soft">
-                  Contrôle automatique du statut actif (RG10) et du quota (RG29)
-                </p>
-              </div>
-            </div>
-          </header>
+            </button>
+          )
+        })}
+      </section>
+
+      {/* 2. Actions : prêter à gauche, retourner à droite */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+        <article className="lg:col-span-7 bg-surface border border-outline rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <PanelHeader
+            icon={<BookPlus className="w-4 h-4" />}
+            tone="bg-accent-soft text-on-accent-soft"
+            title="Prêter un exemplaire"
+            hint="Choisissez l’adhérent, scannez le code-barres, validez."
+          />
 
           <form onSubmit={handleLoanSubmit} className="flex flex-col gap-gutter-md">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
               <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Adhérent (N° inscription ou nom)</span>
+                <span className="font-label text-label-md text-on-surface">Adhérent</span>
                 <select
                   required
                   value={selectedAdherentId}
                   onChange={(e) => setSelectedAdherentId(e.target.value)}
-                  className="h-11 px-gutter-sm rounded-DEFAULT border border-outline-strong bg-surface font-body text-body-md"
+                  className={inputCls}
                 >
                   <option value="">Choisir un adhérent</option>
                   {adherents.map((a) => (
@@ -179,260 +269,250 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
                 </select>
               </label>
               <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Code-barres exemplaire</span>
+                <span className="font-label text-label-md text-on-surface">Code-barres de l’exemplaire</span>
                 <input
                   type="text"
                   required
                   value={codeBarres}
                   onChange={(e) => setCodeBarres(e.target.value)}
                   placeholder="EX-2022-0401"
-                  className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong font-body text-body-md tabular-nums"
+                  className={inputCls}
                 />
               </label>
             </div>
 
             {selectedAdherent && (
-              <div className="bg-surface-container-low border border-outline rounded-DEFAULT p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
-                <div className="flex flex-wrap items-center gap-gutter-sm">
-                  <span
-                    className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${
-                      selectedAdherent.estBloque
-                        ? 'bg-danger-soft text-on-danger-soft'
-                        : 'bg-success-soft text-on-success-soft'
-                    }`}
-                  >
-                    {selectedAdherent.estBloque ? 'Adhérent bloqué' : 'Adhérent actif'}
-                  </span>
-                  <span className="font-label text-label-md text-on-surface">
-                    Profil : <strong>{selectedAdherent.categorieNom}</strong>
-                  </span>
-                  <span className="font-label text-label-md text-on-neutral-soft tabular-nums">
-                    Quota : {selectedAdherent.nbEmpruntsActifs} / {selectedAdherent.quotaEmprunt} emprunts actifs
+              <div className="bg-surface-container-low border border-outline rounded-DEFAULT p-gutter-md flex flex-col gap-gutter-sm">
+                <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                  <div className="flex items-center gap-gutter-sm">
+                    <span
+                      className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${
+                        selectedAdherent.estBloque ? 'bg-danger-soft text-on-danger-soft' : 'bg-success-soft text-on-success-soft'
+                      }`}
+                    >
+                      {selectedAdherent.estBloque ? 'Bloqué' : 'Actif'}
+                    </span>
+                    <span className="font-label text-label-md text-on-surface">{selectedAdherent.categorieNom}</span>
+                  </div>
+                  <span className="font-label text-label-md text-primary tabular-nums">
+                    Retour prévu le <strong>{expectedReturnDate}</strong> ({selectedAdherent.dureeEmpruntJours} j)
                   </span>
                 </div>
-                <span className="font-label text-label-md text-primary tabular-nums">
-                  Retour prévu : <strong>{expectedReturnDate}</strong> ({selectedAdherent.dureeEmpruntJours} jours)
-                </span>
+                <div className="flex flex-col gap-gutter-xs">
+                  <div className="flex justify-between font-label text-label-md text-on-neutral-soft tabular-nums">
+                    <span>Emprunts actifs</span>
+                    <span>
+                      {selectedAdherent.nbEmpruntsActifs} / {selectedAdherent.quotaEmprunt}
+                    </span>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={selectedAdherent.quotaEmprunt}
+                    aria-valuenow={selectedAdherent.nbEmpruntsActifs}
+                    aria-label="Quota d’emprunts"
+                    className="h-2 rounded-full bg-outline overflow-hidden"
+                  >
+                    <div className={`h-full ${quotaFull ? 'bg-danger' : 'bg-accent'}`} style={{ width: `${quotaPct}%` }} />
+                  </div>
+                </div>
               </div>
             )}
 
-            {loanFeedback && (
-              <div
-                className={`p-gutter-sm rounded-DEFAULT font-label text-label-md flex items-center gap-gutter-sm ${
-                  loanFeedback.ok ? 'bg-success-soft text-on-success-soft' : 'bg-danger-soft text-on-danger-soft'
-                }`}
-              >
-                {loanFeedback.ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-                <span>{loanFeedback.text}</span>
-              </div>
-            )}
+            <FeedbackBanner feedback={loanFeedback} />
 
-            <div className="flex items-center justify-end">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <p className="font-label text-label-md text-on-neutral-soft" aria-live="polite">
+                {loanBlockReason ?? 'Tout est prêt.'}
+              </p>
               <button
                 type="submit"
-                className="inline-flex items-center gap-gutter-sm px-gutter-lg h-11 rounded-md bg-accent text-on-accent font-label text-label-lg hover:opacity-90"
+                disabled={!!loanBlockReason}
+                className="inline-flex items-center gap-gutter-sm px-gutter-lg h-11 rounded-md bg-accent text-on-accent font-label text-label-lg hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                <Check className="w-4 h-4" aria-hidden="true" /> Valider l&apos;emprunt
+                <BookPlus className="w-4 h-4" aria-hidden="true" /> Valider l’emprunt
               </button>
             </div>
           </form>
         </article>
 
-        {/* Quick Return Panel */}
-        <article className="lg:col-span-5 bg-surface border border-outline rounded-md p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-md">
-          <div className="flex flex-col gap-gutter-md">
-            <header className="flex items-center gap-gutter-sm border-b border-outline pb-gutter-sm">
-              <span className="w-9 h-9 rounded-DEFAULT bg-info-soft text-on-info-soft flex items-center justify-center">
-                <BookCheck className="w-4 h-4" />
-              </span>
-              <div>
-                <h2 className="font-headline text-headline-sm text-primary">Retourner un exemplaire</h2>
-                <p className="font-label text-label-md text-on-neutral-soft">Calcul du retard (RG48) &amp; déclenchement FIFO (RG35)</p>
-              </div>
-            </header>
+        <article className="lg:col-span-5 bg-surface border border-outline rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <PanelHeader
+            icon={<BookCheck className="w-4 h-4" />}
+            tone="bg-info-soft text-on-info-soft"
+            title="Retourner un exemplaire"
+            hint="Scannez le code-barres : le retard et les réservations sont gérés automatiquement."
+          />
 
-            <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">Scanner le code-barres de retour</span>
-              <input
-                type="text"
-                value={returnCode}
-                onChange={(e) => setReturnCode(e.target.value)}
-                placeholder="EX-2023-0412"
-                className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong font-body text-body-md tabular-nums"
-              />
-            </label>
+          <form onSubmit={handleReturnByCode} className="flex flex-col gap-gutter-md flex-1 justify-between">
+            <div className="flex flex-col gap-gutter-md">
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">Code-barres de retour</span>
+                <input
+                  type="text"
+                  value={returnCode}
+                  onChange={(e) => setReturnCode(e.target.value)}
+                  placeholder="EX-2023-0412"
+                  className={inputCls}
+                />
+              </label>
 
-            {returnLoanPreview && (
-              <div
-                className={`p-gutter-md rounded-DEFAULT flex flex-col gap-gutter-xs ${
-                  returnLoanPreview.estEnRetard ? 'bg-danger-soft text-on-danger-soft' : 'bg-info-soft text-on-info-soft'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-label text-label-lg">{returnLoanPreview.titreOuvrage}</span>
-                  <span className="font-label text-label-sm tabular-nums">
-                    {returnLoanPreview.estEnRetard ? `${returnLoanPreview.joursRetard} jours de retard` : 'Dans les délais'}
+              {returnLoanPreview && (
+                <div
+                  className={`p-gutter-md rounded-DEFAULT flex flex-col gap-gutter-xs ${
+                    returnLoanPreview.estEnRetard ? 'bg-danger-soft text-on-danger-soft' : 'bg-info-soft text-on-info-soft'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-gutter-sm">
+                    <span className="font-label text-label-lg">{returnLoanPreview.titreOuvrage}</span>
+                    <span className="font-label text-label-sm tabular-nums shrink-0">
+                      {returnLoanPreview.estEnRetard ? `${returnLoanPreview.joursRetard} j de retard` : 'Dans les délais'}
+                    </span>
+                  </div>
+                  <span className="font-body text-body-md">
+                    {returnLoanPreview.adherentNom}, retour prévu le {fmtDate(returnLoanPreview.dateRetourPrevue)}
                   </span>
                 </div>
-                <span className="font-body text-body-md">
-                  Emprunteur : {returnLoanPreview.adherentNom} • Prévu le{' '}
-                  {new Date(returnLoanPreview.dateRetourPrevue).toLocaleDateString('fr-FR')}
-                </span>
-              </div>
-            )}
+              )}
 
-            {returnFeedback && (
-              <div
-                className={`p-gutter-sm rounded-DEFAULT font-label text-label-md flex items-center gap-gutter-sm ${
-                  returnFeedback.ok ? 'bg-success-soft text-on-success-soft' : 'bg-danger-soft text-on-danger-soft'
-                }`}
-              >
-                {returnFeedback.ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-                <span>{returnFeedback.text}</span>
-              </div>
-            )}
-          </div>
+              {returnCodeTrim && !returnLoanPreview && (
+                <p className="font-label text-label-md text-on-neutral-soft">
+                  Aucun emprunt en cours pour ce code-barres.
+                </p>
+              )}
 
-          <button
-            type="button"
-            disabled={!returnCode.trim()}
-            onClick={handleReturnByCode}
-            className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md h-11 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover"
-          >
-            <BookCheck className="w-4 h-4" aria-hidden="true" /> Confirmer le retour effectif
-          </button>
+              <FeedbackBanner feedback={returnFeedback} />
+            </div>
+
+            <button
+              type="submit"
+              disabled={!returnCodeTrim}
+              className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md h-11 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <BookCheck className="w-4 h-4" aria-hidden="true" /> Confirmer le retour
+            </button>
+          </form>
         </article>
       </section>
 
-      {/* Active & Overdue Loans Table */}
+      {/* 3. Registre : recherche + liste filtrée par les cartes du haut */}
       <section className="bg-surface border border-outline rounded-md shadow-sm overflow-hidden">
         <header className="p-gutter-lg border-b border-outline flex flex-wrap items-center justify-between gap-gutter-md">
-          <h2 className="font-headline text-headline-sm text-primary">Registre des emprunts (EMPRUNTER)</h2>
-          <div className="flex flex-wrap items-center gap-gutter-xs">
-            <button
-              type="button"
-              onClick={() => setFilterTab('ALL')}
-              className={`px-gutter-sm h-9 rounded-DEFAULT font-label text-label-sm ${
-                filterTab === 'ALL' ? 'bg-primary text-on-primary' : 'border border-outline bg-surface text-on-surface'
-              }`}
-            >
-              Tous ({emprunts.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterTab('EN_COURS')}
-              className={`px-gutter-sm h-9 rounded-DEFAULT font-label text-label-sm ${
-                filterTab === 'EN_COURS' ? 'bg-primary text-on-primary' : 'border border-outline bg-surface text-on-surface'
-              }`}
-            >
-              En cours
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterTab('RETARD')}
-              className={`px-gutter-sm h-9 rounded-DEFAULT font-label text-label-sm ${
-                filterTab === 'RETARD' ? 'bg-danger text-on-danger' : 'border border-outline bg-surface text-danger'
-              }`}
-            >
-              En retard ({overdueCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterTab('RETOURNE')}
-              className={`px-gutter-sm h-9 rounded-DEFAULT font-label text-label-sm ${
-                filterTab === 'RETOURNE' ? 'bg-primary text-on-primary' : 'border border-outline bg-surface text-on-surface'
-              }`}
-            >
-              Retournés
-            </button>
+          <div>
+            <h2 className="font-headline text-headline-sm text-primary">Registre des emprunts</h2>
+            <p className="font-label text-label-md text-on-neutral-soft">
+              {visibleEmprunts.length} résultat{visibleEmprunts.length > 1 ? 's' : ''}
+              {counts.RETARD > 0 && filter !== 'RETARD' && (
+                <>
+                  {' '}
+                  •{' '}
+                  <button type="button" onClick={() => setFilter('RETARD')} className="text-danger underline">
+                    {counts.RETARD} en retard
+                  </button>
+                </>
+              )}
+            </p>
           </div>
+          <label className="relative w-full sm:w-72">
+            <span className="sr-only">Rechercher un emprunt</span>
+            <Search className="w-4 h-4 absolute left-gutter-sm top-1/2 -translate-y-1/2 text-on-neutral-soft" aria-hidden="true" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Adhérent, titre ou code-barres"
+              className={`${inputCls} w-full pl-9`}
+            />
+          </label>
         </header>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead className="bg-surface-container-low border-b border-outline">
               <tr>
-                <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">Adhérent</th>
-                <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">Exemplaire &amp; Ouvrage</th>
-                <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">Date emprunt</th>
-                <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">Retour prévu</th>
-                <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">Renouvellements</th>
-                <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">Statut</th>
-                <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary text-right">Actions</th>
+                {['Adhérent', 'Ouvrage', 'Emprunté le', 'Retour prévu', 'Renouvel.', 'Statut'].map((h) => (
+                  <th key={h} scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary">
+                    {h}
+                  </th>
+                ))}
+                <th scope="col" className="py-gutter-sm px-gutter-md font-label text-label-md text-primary text-right">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline">
-              {filteredEmprunts.map((e) => (
-                <tr key={e.id} className="hover:bg-background">
-                  <td className="py-gutter-md px-gutter-md font-label text-label-lg text-on-surface">{e.adherentNom}</td>
-                  <td className="py-gutter-md px-gutter-md">
-                    <div className="flex flex-col">
-                      <span className="font-body text-body-md text-on-surface">{e.titreOuvrage}</span>
-                      <span className="font-label text-label-sm text-on-neutral-soft tabular-nums">{e.codeBarres}</span>
-                    </div>
-                  </td>
-                  <td className="py-gutter-md px-gutter-md font-body text-body-md text-on-neutral-soft tabular-nums">
-                    {new Date(e.dateEmprunt).toLocaleDateString('fr-FR')}
-                  </td>
-                  <td
-                    className={`py-gutter-md px-gutter-md font-body text-body-md tabular-nums ${
-                      e.estEnRetard ? 'text-danger' : 'text-on-surface'
-                    }`}
-                  >
-                    {new Date(e.dateRetourPrevue).toLocaleDateString('fr-FR')}
-                  </td>
-                  <td className="py-gutter-md px-gutter-md font-body text-body-md text-on-neutral-soft tabular-nums">
-                    {e.nombreRenouvellements} / {e.maxRenouvellements}
-                  </td>
-                  <td className="py-gutter-md px-gutter-md">
-                    {e.statut === 'RETOURNE' ? (
-                      <span className="px-gutter-sm py-gutter-xs rounded-full bg-success-soft text-on-success-soft font-label text-label-sm">
-                        Retourné
-                      </span>
-                    ) : e.estEnRetard ? (
-                      <span className="px-gutter-sm py-gutter-xs rounded-full bg-danger-soft text-on-danger-soft font-label text-label-sm">
-                        En retard ({e.joursRetard} j)
-                      </span>
-                    ) : (
-                      <span className="px-gutter-sm py-gutter-xs rounded-full bg-info-soft text-on-info-soft font-label text-label-sm">
-                        En cours
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-gutter-md px-gutter-md text-right">
-                    {e.statut === 'RETOURNE' ? (
-                      <span className="font-label text-label-sm text-on-neutral-soft tabular-nums">
-                        Restitué {e.dateRetourEffective ? new Date(e.dateRetourEffective).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : ''}
-                      </span>
-                    ) : e.estEnRetard ? (
-                      <button
-                        type="button"
-                        onClick={() => handleReturnById(e.id)}
-                        className="px-gutter-sm h-8 rounded-DEFAULT bg-accent text-on-accent font-label text-label-sm"
-                      >
-                        Retourner
-                      </button>
-                    ) : (
-                      <div className="inline-flex items-center gap-gutter-xs">
-                        <button
-                          type="button"
-                          onClick={() => handleProlonger(e.id)}
-                          className="px-gutter-sm h-8 rounded-DEFAULT border border-outline-strong bg-surface text-primary font-label text-label-sm"
-                        >
-                          Prolonger
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleReturnById(e.id)}
-                          className="px-gutter-sm h-8 rounded-DEFAULT bg-accent text-on-accent font-label text-label-sm"
-                        >
-                          Retourner
-                        </button>
-                      </div>
-                    )}
+              {visibleEmprunts.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="py-gutter-lg px-gutter-md text-center font-body text-body-md text-on-neutral-soft">
+                    Aucun emprunt ne correspond à votre sélection.
                   </td>
                 </tr>
-              ))}
+              )}
+              {visibleEmprunts.map((e) => {
+                const returned = e.statut === 'RETOURNE'
+                const maxed = e.nombreRenouvellements >= e.maxRenouvellements
+                return (
+                  <tr key={e.id} className={`hover:bg-background border-l-4 ${e.estEnRetard ? 'border-danger' : 'border-transparent'}`}>
+                    <td className="py-gutter-md px-gutter-md font-label text-label-lg text-on-surface">{e.adherentNom}</td>
+                    <td className="py-gutter-md px-gutter-md">
+                      <div className="flex flex-col">
+                        <span className="font-body text-body-md text-on-surface">{e.titreOuvrage}</span>
+                        <span className="font-label text-label-sm text-on-neutral-soft tabular-nums">{e.codeBarres}</span>
+                      </div>
+                    </td>
+                    <td className="py-gutter-md px-gutter-md font-body text-body-md text-on-neutral-soft tabular-nums">
+                      {fmtDate(e.dateEmprunt)}
+                    </td>
+                    <td className={`py-gutter-md px-gutter-md font-body text-body-md tabular-nums ${e.estEnRetard ? 'text-danger' : 'text-on-surface'}`}>
+                      {fmtDate(e.dateRetourPrevue)}
+                    </td>
+                    <td className="py-gutter-md px-gutter-md font-body text-body-md text-on-neutral-soft tabular-nums">
+                      {e.nombreRenouvellements} / {e.maxRenouvellements}
+                    </td>
+                    <td className="py-gutter-md px-gutter-md">
+                      <span
+                        className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm whitespace-nowrap ${
+                          returned
+                            ? 'bg-success-soft text-on-success-soft'
+                            : e.estEnRetard
+                              ? 'bg-danger-soft text-on-danger-soft'
+                              : 'bg-info-soft text-on-info-soft'
+                        }`}
+                      >
+                        {returned ? 'Retourné' : e.estEnRetard ? `En retard (${e.joursRetard} j)` : 'En cours'}
+                      </span>
+                    </td>
+                    <td className="py-gutter-md px-gutter-md text-right">
+                      {returned ? (
+                        <span className="font-label text-label-sm text-on-neutral-soft tabular-nums">
+                          Rendu le {e.dateRetourEffective ? fmtDate(e.dateRetourEffective, { day: '2-digit', month: '2-digit' }) : '—'}
+                        </span>
+                      ) : (
+                        <div className="inline-flex items-center gap-gutter-xs">
+                          {!e.estEnRetard && (
+                            <button
+                              type="button"
+                              disabled={maxed}
+                              title={maxed ? 'Nombre maximal de renouvellements atteint' : undefined}
+                              onClick={() => handleProlonger(e.id)}
+                              className="px-gutter-sm h-8 rounded-DEFAULT border border-outline-strong bg-surface text-primary font-label text-label-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              Prolonger
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleReturnById(e.id)}
+                            className="px-gutter-sm h-8 rounded-DEFAULT bg-accent text-on-accent font-label text-label-sm"
+                          >
+                            Retourner
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { Link } from 'react-router-dom'
 
 import {
   apiLogin,
@@ -29,15 +30,15 @@ const ERROR = 'px-3 py-2 rounded-lg bg-danger-soft text-on-danger-soft text-sm'
 // Logo : police Shrikhand, lettres légèrement décalées et trait dessiné à la main
 function Logo() {
   return (
-    <div className="flex flex-col items-center select-none" aria-label="BiBu" role="img">
+    <div className="flex flex-col items-center select-none" aria-label="SGBIB" role="img">
       <style>{"@import url('https://fonts.googleapis.com/css2?family=Shrikhand&display=swap');"}</style>
       <span
         aria-hidden="true"
         className="text-5xl leading-none"
         style={{ fontFamily: "'Shrikhand', cursive" }}
       >
-        <span className="inline-block -rotate-6 text-primary">Bi</span>
-        <span className="inline-block rotate-3 translate-y-0.5 text-accent">Bu</span>
+        <span className="inline-block -rotate-6 text-primary">SG</span>
+        <span className="inline-block rotate-3 translate-y-0.5 text-accent">BIB</span>
       </span>
       <svg aria-hidden="true" viewBox="0 0 120 12" className="w-28 h-3 mt-1 text-accent">
         <path d="M3 8 C 30 1, 55 12, 80 6 S 108 3, 117 5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
@@ -260,6 +261,14 @@ export function ConnexionPage({ onLogin }: ConnexionPageProps) {
                     }}
                     className={INPUT}
                   />
+                  <div className="mt-1.5 text-end">
+                    <Link
+                      to="/mot-de-passe-oublie"
+                      className="text-xs font-medium text-primary underline-offset-4 hover:text-accent hover:underline"
+                    >
+                      Mot de passe oublié ?
+                    </Link>
+                  </div>
                 </div>
 
                 {error && <p role="alert" className={ERROR}>{error}</p>}

@@ -80,8 +80,8 @@ public class EmailOtpService {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(fromAddress);
         message.setTo(utilisateur.getEmail());
-        message.setSubject("Votre code de connexion BIBU");
-        message.setText("Votre code de vérification BIBU est : " + code
+        message.setSubject("Votre code de connexion SGBIB");
+        message.setText("Votre code de vérification SGBIB est : " + code
                 + "\n\nCe code expire dans 5 minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.");
         try {
             mailSender.send(message);

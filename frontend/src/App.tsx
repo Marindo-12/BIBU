@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, createContext, useContext, type React
 import { Routes, Route, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ConnexionPage } from './pages/ConnexionPage'
+import { ReinitialisationMotDePassePage } from './pages/ReinitialisationMotDePassePage'
 import { TableauDeBordPage } from './pages/TableauDeBordPage'
 import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { CataloguePage } from './pages/CataloguePage'
@@ -301,6 +302,8 @@ function PublicRoutes() {
   return (
     <Routes>
       <Route path="/connexion" element={<ConnexionPage onLogin={handleLogin} />} />
+      <Route path="/mot-de-passe-oublie" element={<ReinitialisationMotDePassePage />} />
+      <Route path="/reinitialiser-mot-de-passe" element={<ReinitialisationMotDePassePage />} />
       <Route path="*" element={<Navigate to="/connexion" replace />} />
     </Routes>
   )

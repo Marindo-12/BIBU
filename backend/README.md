@@ -8,6 +8,7 @@ Variables requises :
 - `JWT_SECRET` : clé aléatoire d'au moins 32 octets.
 - `BOOTSTRAP_ADMIN_IDENTIFIANT`, `BOOTSTRAP_ADMIN_MOT_DE_PASSE`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NOM` et `BOOTSTRAP_ADMIN_PRENOM` : créent le premier compte administrateur s'il n'en existe aucun. Le mot de passe doit contenir au moins 12 caractères.
 - `SMTP_USERNAME`, `SMTP_PASSWORD` et `SMTP_FROM` : identifiants Gmail SMTP. Pour Gmail, `SMTP_PASSWORD` doit être un mot de passe d'application Google, pas le mot de passe habituel du compte.
+- `FRONTEND_URL` : URL publique du frontend, utilisée dans les liens de réinitialisation du mot de passe (par défaut `http://localhost:5173`).
 
 Pour Gmail, configurez `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USERNAME` et `SMTP_FROM` avec l'adresse d'envoi, puis activez un mot de passe d'application dans les paramètres de sécurité Google. Ne partagez pas ce mot de passe et ne le commitez jamais. Les codes sont à usage unique, expirent après 5 minutes et sont limités à 5 tentatives; un nouvel envoi est possible après 30 secondes.
 
@@ -29,6 +30,8 @@ $bytes = New-Object byte[] 32
 [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
 [Convert]::ToBase64String($bytes)
 ```
+
+Le formulaire de connexion propose une réinitialisation du mot de passe par e-mail. Les liens sont à usage unique et expirent après 15 minutes; les demandes sont limitées à une par minute et révoquent les appareils de confiance après le changement du mot de passe.
 
 Le mot de passe configuré par `MYSQL_PASSWORD` n'est appliqué par MySQL qu'à l'initialisation du volume `mysql_data`. Le changer dans `.env` ne modifie pas le compte d'une base déjà créée. Si la connexion est refusée, utilisez le mot de passe existant du compte MySQL ou réconciliez volontairement la configuration avec celui-ci; ne supprimez pas le volume pour résoudre ce problème, car il contient les données de la bibliothèque.
 

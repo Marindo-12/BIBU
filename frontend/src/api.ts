@@ -134,6 +134,20 @@ export async function apiLogin(identifiant: string, password: string): Promise<A
   return result
 }
 
+export async function apiRequestPasswordReset(email: string): Promise<void> {
+  await request('/api/auth/password-reset/request', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  }, false)
+}
+
+export async function apiResetPassword(token: string, nouveauMotDePasse: string): Promise<void> {
+  await request('/api/auth/password-reset/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ token, nouveauMotDePasse }),
+  }, false)
+}
+
 export async function apiResendTwoFactorCode(): Promise<void> {
   await apiPost<{ message: string }>('/api/auth/resend-2fa')
 }

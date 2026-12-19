@@ -67,7 +67,7 @@ public class AdminBootstrap implements ApplicationRunner {
         admin.setIdentifiant(identifiant);
         admin.setEmail(email);
         admin.setNom(nom.isBlank() ? "Administrateur" : nom);
-        admin.setPrenom(prenom.isBlank() ? "BIBU" : prenom);
+        admin.setPrenom(prenom.isBlank() ? "SGBIB" : prenom);
         admin.setMotDePasseHash(passwordEncoder.encode(motDePasse));
         admin.setRole(RoleUtilisateur.ADMIN);
         admin.setActif(true);

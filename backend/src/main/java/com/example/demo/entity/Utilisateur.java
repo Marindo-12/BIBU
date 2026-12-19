@@ -69,6 +69,15 @@ public class Utilisateur implements UserDetails {
     @Column(name = "code_2fa_tentatives", nullable = false)
     private int code2faTentatives;
 
+    @Column(name = "reset_mot_de_passe_hash", length = 64, unique = true)
+    private String resetMotDePasseHash;
+
+    @Column(name = "reset_mot_de_passe_expire_le")
+    private LocalDateTime resetMotDePasseExpireLe;
+
+    @Column(name = "reset_mot_de_passe_demande_le")
+    private LocalDateTime resetMotDePasseDemandeLe;
+
     @Column(nullable = false)
     private boolean actif = true;
 

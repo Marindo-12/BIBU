@@ -1,4 +1,4 @@
-# Modèle de données BIBU
+# Modèle de données SGBIB
 
 Ce document décrit le modèle réellement utilisé par le projet : migrations SQL `V1` à `V5` et règles métier du backend. Les noms des tables et colonnes suivent la base MySQL. Les annotations après `PK`/`FK` précisent les clés.
 

@@ -42,6 +42,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/auth/password-reset/request",
+                                "/api/auth/password-reset/confirm").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/ouvrages/couvertures/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/verify-2fa").hasRole("PREAUTH")
                         .requestMatchers(HttpMethod.POST, "/api/auth/resend-2fa").hasRole("PREAUTH")
