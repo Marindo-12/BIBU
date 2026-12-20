@@ -22,5 +22,14 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Intege
     @Query("select u from Utilisateur u where u.resetMotDePasseHash = :tokenHash")
     Optional<Utilisateur> findForPasswordResetByTokenHash(@Param("tokenHash") String tokenHash);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from Utilisateur u where lower(u.identifiant) = lower(:identifiant) " +
+            "or lower(u.email) = lower(:identifiant)")
+    Optional<Utilisateur> findForLoginAttempt(@Param("identifiant") String identifiant);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from Utilisateur u where u.id = :id")
+    Optional<Utilisateur> findForLoginAttemptById(@Param("id") Integer id);
+
     boolean existsByRole(com.example.demo.entity.RoleUtilisateur role);
 }

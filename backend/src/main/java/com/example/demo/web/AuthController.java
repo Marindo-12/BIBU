@@ -7,6 +7,7 @@ import com.example.demo.security.EmailCodeException;
 import com.example.demo.security.EmailOtpService;
 import com.example.demo.security.AppareilFiableService;
 import com.example.demo.security.JwtUtil;
+import com.example.demo.security.LoginAttemptService;
 import com.example.demo.repository.UtilisateurRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -30,17 +31,20 @@ public class AuthController {
     private final UtilisateurRepository utilisateurRepository;
     private final EmailOtpService emailOtpService;
     private final AppareilFiableService appareilFiableService;
+    private final LoginAttemptService loginAttemptService;
 
     public AuthController(AuthenticationManager authenticationManager,
                           JwtUtil jwtUtil,
                           UtilisateurRepository utilisateurRepository,
                           EmailOtpService emailOtpService,
-                          AppareilFiableService appareilFiableService) {
+                          AppareilFiableService appareilFiableService,
+                          LoginAttemptService loginAttemptService) {
         this.authenticationManager = authenticationManager;
         this.jwtUtil = jwtUtil;
         this.utilisateurRepository = utilisateurRepository;
         this.emailOtpService = emailOtpService;
         this.appareilFiableService = appareilFiableService;
+        this.loginAttemptService = loginAttemptService;
     }
 
     public record LoginRequest(
@@ -74,11 +78,16 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
+        String messageEchec = "Identifiant ou mot de passe invalide. Après 5 échecs, réessayez dans 30 minutes.";
+        if (!loginAttemptService.autoriserTentative(request.identifiant())) {
+            return ResponseEntity.status(401).body(Map.of("error", messageEchec));
+        }
         try {
             Authentication authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(request.identifiant(), request.password())
             );
             Utilisateur utilisateur = (Utilisateur) authentication.getPrincipal();
+            loginAttemptService.reinitialiserApresSucces(utilisateur.getId());
             if (appareilFiableService.estFiable(utilisateur.getId(), request.trustedDeviceToken())) {
                 return ResponseEntity.ok(new LoginResponse(
                         jwtUtil.generateAuthenticationToken(utilisateur.getIdentifiant(), utilisateur.getRole()),
@@ -97,7 +106,8 @@ public class AuthController {
         } catch (EmailCodeException e) {
             return ResponseEntity.status(e.getStatus()).body(Map.of("error", e.getMessage()));
         } catch (AuthenticationException e) {
-            return ResponseEntity.status(401).body(Map.of("error", "Identifiant ou mot de passe invalide"));
+            loginAttemptService.enregistrerEchec(request.identifiant());
+            return ResponseEntity.status(401).body(Map.of("error", messageEchec));
         }
     }
 

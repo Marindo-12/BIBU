@@ -340,8 +340,9 @@ export function AdherentsPage({ onRefreshShell }: AdherentsPageProps) {
                   <input type="text" value={telephone} onChange={(e) => setTelephone(e.target.value)} className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong" />
                 </label>
                 <label className="flex flex-col gap-gutter-xs">
-                  <span className="font-label text-label-md">Mot de passe temporaire (12 caractères min.) *</span>
-                  <input type="password" autoComplete="new-password" minLength={12} required value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong" />
+                  <span className="font-label text-label-md">Mot de passe temporaire *</span>
+                  <input type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong" />
+                  <span className="text-xs text-on-neutral-soft">12 caractères minimum, avec majuscule, minuscule, chiffre et caractère spécial.</span>
                 </label>
               </div>
               <div className="flex justify-end gap-gutter-sm pt-gutter-sm border-t border-outline">

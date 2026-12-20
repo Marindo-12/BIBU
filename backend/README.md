@@ -6,11 +6,13 @@ Variables requises :
 
 - `DB_PASSWORD` : mot de passe MySQL de l'utilisateur `biblio`.
 - `JWT_SECRET` : clé aléatoire d'au moins 32 octets.
-- `BOOTSTRAP_ADMIN_IDENTIFIANT`, `BOOTSTRAP_ADMIN_MOT_DE_PASSE`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NOM` et `BOOTSTRAP_ADMIN_PRENOM` : créent le premier compte administrateur s'il n'en existe aucun. Le mot de passe doit contenir au moins 12 caractères.
+- `BOOTSTRAP_ADMIN_IDENTIFIANT`, `BOOTSTRAP_ADMIN_MOT_DE_PASSE`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NOM` et `BOOTSTRAP_ADMIN_PRENOM` : créent le premier compte administrateur s'il n'en existe aucun. Le mot de passe doit contenir au moins 12 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial.
 - `SMTP_USERNAME`, `SMTP_PASSWORD` et `SMTP_FROM` : identifiants Gmail SMTP. Pour Gmail, `SMTP_PASSWORD` doit être un mot de passe d'application Google, pas le mot de passe habituel du compte.
 - `FRONTEND_URL` : URL publique du frontend, utilisée dans les liens de réinitialisation du mot de passe (par défaut `http://localhost:5173`).
 
 Pour Gmail, configurez `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USERNAME` et `SMTP_FROM` avec l'adresse d'envoi, puis activez un mot de passe d'application dans les paramètres de sécurité Google. Ne partagez pas ce mot de passe et ne le commitez jamais. Les codes sont à usage unique, expirent après 5 minutes et sont limités à 5 tentatives; un nouvel envoi est possible après 30 secondes.
+
+La connexion verrouille un compte pendant 30 minutes après cinq mots de passe incorrects. Les mots de passe créés, modifiés ou réinitialisés doivent contenir au moins 12 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial. La limite effective est aussi de 72 octets UTF-8 avec l'encodeur BCrypt.
 
 Configuration locale pour l'adresse d'envoi demandée :
 
@@ -32,6 +34,15 @@ $bytes = New-Object byte[] 32
 ```
 
 Le formulaire de connexion propose une réinitialisation du mot de passe par e-mail. Les liens sont à usage unique et expirent après 15 minutes; les demandes sont limitées à une par minute et révoquent les appareils de confiance après le changement du mot de passe.
+
+## Outils de sécurité recommandés
+
+- **Dependabot** : détecter les dépendances Maven/npm vulnérables et proposer des mises à jour.
+- **CodeQL** ou **Semgrep** : analyser le code source (SAST) à chaque pull request.
+- **OWASP ZAP** : effectuer un scan dynamique de l'application déployée en environnement de test.
+- **Trivy** : analyser les images Docker, les configurations et les dépendances.
+- **Gitleaks** : détecter les secrets ajoutés par erreur dans le dépôt.
+- **Limitation de débit au reverse proxy** (Nginx ou Cloudflare) : limiter les requêtes par adresse IP sur `/api/auth/login` et `/api/auth/password-reset/request`, en complément du verrouillage par compte.
 
 Le mot de passe configuré par `MYSQL_PASSWORD` n'est appliqué par MySQL qu'à l'initialisation du volume `mysql_data`. Le changer dans `.env` ne modifie pas le compte d'une base déjà créée. Si la connexion est refusée, utilisez le mot de passe existant du compte MySQL ou réconciliez volontairement la configuration avec celui-ci; ne supprimez pas le volume pour résoudre ce problème, car il contient les données de la bibliothèque.
 

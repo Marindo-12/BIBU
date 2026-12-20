@@ -10,6 +10,7 @@ import com.example.demo.entity.PrivilegeUtilisateur;
 import com.example.demo.repository.CategorieProfilRepository;
 import com.example.demo.repository.ParametreRepository;
 import com.example.demo.repository.UtilisateurRepository;
+import com.example.demo.security.PasswordPolicy;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -38,6 +39,7 @@ public class AdminController {
     private final UtilisateurRepository utilisateurRepository;
     private final PasswordEncoder passwordEncoder;
     private final JdbcClient jdbc;
+    private final PasswordPolicy passwordPolicy;
 
     // ==================== CATEGORIES ====================
 
@@ -180,6 +182,7 @@ public class AdminController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public StaffAccountDTO creerCompte(@Valid @RequestBody CreateStaffAccountRequest request) {
+        passwordPolicy.verifier(request.motDePasse());
         if (utilisateurRepository.findByIdentifiantIgnoreCaseOrEmailIgnoreCase(
                 request.identifiant(), request.identifiant()).isPresent()) {
             throw new IllegalArgumentException("Identifiant déjà utilisé");

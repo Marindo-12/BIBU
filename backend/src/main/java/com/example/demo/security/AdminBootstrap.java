@@ -21,6 +21,7 @@ public class AdminBootstrap implements ApplicationRunner {
     private final UtilisateurRepository utilisateurRepository;
     private final PasswordEncoder passwordEncoder;
     private final JdbcClient jdbc;
+    private final PasswordPolicy passwordPolicy;
 
     @Value("${app.bootstrap-admin.identifiant:}")
     private String identifiant;
@@ -59,8 +60,9 @@ public class AdminBootstrap implements ApplicationRunner {
             log.warn("Aucun compte ADMIN configuré. Définissez BOOTSTRAP_ADMIN_IDENTIFIANT, BOOTSTRAP_ADMIN_MOT_DE_PASSE et BOOTSTRAP_ADMIN_EMAIL.");
             return;
         }
-        if (motDePasse.length() < 12) {
-            throw new IllegalStateException("Le mot de passe initial ADMIN doit contenir au moins 12 caractères");
+        if (!passwordPolicy.estValide(motDePasse)) {
+            throw new IllegalStateException("Le mot de passe initial ADMIN ne respecte pas la politique de sécurité : "
+                    + passwordPolicy.message());
         }
 
         Utilisateur admin = new Utilisateur();

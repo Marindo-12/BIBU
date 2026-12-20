@@ -341,7 +341,8 @@ export function AdministrationPage({ privileges }: { privileges: PrivilegeCode[]
               </label>
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-sm">Mot de passe initial *</span>
-                <input required type="password" autoComplete="new-password" minLength={12} value={newAccount.motDePasse} onChange={(e) => setNewAccount({ ...newAccount, motDePasse: e.target.value })} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline" />
+                <input required type="password" autoComplete="new-password" minLength={12} maxLength={72} value={newAccount.motDePasse} onChange={(e) => setNewAccount({ ...newAccount, motDePasse: e.target.value })} className="h-10 px-gutter-sm rounded-DEFAULT border border-outline" />
+                <span className="text-xs text-on-neutral-soft">12 caractères minimum, avec majuscule, minuscule, chiffre et caractère spécial.</span>
               </label>
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-sm">Rôle *</span>

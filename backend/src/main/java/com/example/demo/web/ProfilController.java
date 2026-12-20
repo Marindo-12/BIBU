@@ -4,6 +4,7 @@ import com.example.demo.entity.Adherent;
 import com.example.demo.entity.Utilisateur;
 import com.example.demo.repository.UtilisateurRepository;
 import com.example.demo.security.AppareilFiableService;
+import com.example.demo.security.PasswordPolicy;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -28,6 +29,7 @@ public class ProfilController {
     private final PasswordEncoder passwordEncoder;
     private final JdbcClient jdbc;
     private final AppareilFiableService appareilFiableService;
+    private final PasswordPolicy passwordPolicy;
 
     public record ProfilDTO(Integer id, String identifiant, String nom, String prenom, String email,
                             String role, Integer adherentId, String numeroInscription,
@@ -100,6 +102,7 @@ public class ProfilController {
         if (passwordEncoder.matches(request.nouveauMotDePasse(), user.getMotDePasseHash())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choisissez un mot de passe différent de l’actuel.");
         }
+        passwordPolicy.verifier(request.nouveauMotDePasse());
         user.setMotDePasseHash(passwordEncoder.encode(request.nouveauMotDePasse()));
         utilisateurs.save(user);
         appareilFiableService.revoquerTous(user.getId());

@@ -33,6 +33,8 @@ class PasswordResetServiceTest {
         JavaMailSender mailSender = mock(JavaMailSender.class);
         AppareilFiableService trustedDevices = mock(AppareilFiableService.class);
         Utilisateur user = utilisateur();
+        user.setEchecsConnexion(5);
+        user.setVerrouillageConnexionJusqua(LocalDateTime.now(CLOCK).plusMinutes(20));
         when(repository.findForPasswordResetByEmail("member@example.test")).thenReturn(Optional.of(user));
         when(repository.save(any(Utilisateur.class))).thenAnswer(call -> call.getArgument(0));
         PasswordResetService service = service(repository, mailSender, trustedDevices);
@@ -50,9 +52,11 @@ class PasswordResetServiceTest {
         assertEquals(LocalDateTime.now(CLOCK).plusMinutes(15), user.getResetMotDePasseExpireLe());
 
         when(repository.findForPasswordResetByTokenHash(user.getResetMotDePasseHash())).thenReturn(Optional.of(user));
-        service.reinitialiserMotDePasse(token, "a-secure-new-password");
+        service.reinitialiserMotDePasse(token, "Secure-New-Password-2026!");
 
-        assertTrue(new BCryptPasswordEncoder().matches("a-secure-new-password", user.getMotDePasseHash()));
+        assertTrue(new BCryptPasswordEncoder().matches("Secure-New-Password-2026!", user.getMotDePasseHash()));
+        assertEquals(0, user.getEchecsConnexion());
+        assertNull(user.getVerrouillageConnexionJusqua());
         assertNull(user.getResetMotDePasseHash());
         assertNull(user.getResetMotDePasseExpireLe());
         verify(trustedDevices).revoquerTous(user.getId());
@@ -79,7 +83,7 @@ class PasswordResetServiceTest {
         PasswordResetService service = service(repository, mock(JavaMailSender.class), mock(AppareilFiableService.class));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> service.reinitialiserMotDePasse("expired-token", "a-secure-new-password"));
+                () -> service.reinitialiserMotDePasse("expired-token", "Secure-New-Password-2026!"));
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
         verify(repository, never()).save(any(Utilisateur.class));
@@ -106,7 +110,8 @@ class PasswordResetServiceTest {
             AppareilFiableService trustedDevices
     ) {
         return new PasswordResetService(
-                repository, mailSender, new BCryptPasswordEncoder(), trustedDevices, CLOCK,
+                repository, mailSender, new BCryptPasswordEncoder(), trustedDevices,
+                new PasswordPolicy(), CLOCK,
                 "sender@example.test", "smtp-test-password", "sender@example.test",
                 "http://localhost:5173");
     }

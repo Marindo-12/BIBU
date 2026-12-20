@@ -8,6 +8,7 @@ import com.example.demo.entity.Utilisateur;
 import com.example.demo.repository.AdherentRepository;
 import com.example.demo.repository.CategorieProfilRepository;
 import com.example.demo.repository.UtilisateurRepository;
+import com.example.demo.security.PasswordPolicy;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -35,6 +36,7 @@ public class AdherentController {
     private final UtilisateurRepository utilisateurRepository;
     private final PasswordEncoder passwordEncoder;
     private final JdbcClient jdbc;
+    private final PasswordPolicy passwordPolicy;
 
     public record AdherentDTO(
             Integer id,
@@ -95,6 +97,7 @@ public class AdherentController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public AdherentDTO creer(@Valid @RequestBody CreateAdherentRequest request) {
+        passwordPolicy.verifier(request.motDePasse());
         CategorieProfil categorie = categorieRepository.findById(request.idCategorie())
                 .filter(item -> item.getStatutCategorie() == com.example.demo.entity.StatutCategorie.ACTIVE)
                 .orElseThrow(() -> new IllegalArgumentException("Catégorie active introuvable"));

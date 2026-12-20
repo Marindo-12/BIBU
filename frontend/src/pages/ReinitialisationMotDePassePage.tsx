@@ -75,7 +75,7 @@ export function ReinitialisationMotDePassePage() {
         ) : token ? (
           <>
             <p className="mt-2 mb-5 text-sm text-on-neutral-soft">
-              Choisissez un mot de passe d’au moins 12 caractères.
+              Utilisez au moins 12 caractères avec une majuscule, une minuscule, un chiffre et un caractère spécial.
             </p>
             <form onSubmit={handleReset} className="flex flex-col gap-4">
               <label className="block text-sm font-medium">

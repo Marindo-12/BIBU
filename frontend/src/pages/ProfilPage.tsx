@@ -7,6 +7,27 @@ import { useAppearance } from '../components/Appearance'
 const inputClass = 'mt-1.5 w-full rounded-xl border border-outline bg-surface px-3.5 py-2.5 text-sm text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-outline'
 const labelClass = 'block text-sm font-semibold text-on-surface'
 
+function passwordStrength(password: string) {
+  if (!password) return { score: 0, label: 'Saisissez un mot de passe' }
+  const checks = [
+    password.length >= 12,
+    /[a-z]/.test(password) && /[A-Z]/.test(password),
+    /\d/.test(password),
+    /[^A-Za-z0-9]/.test(password),
+  ]
+  const score = checks.filter(Boolean).length
+  return { score, label: ['À renforcer', 'Faible', 'Moyen', 'Bon', 'Fort'][score] }
+}
+
+function profileErrorMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : ''
+  if (/403|forbidden|access denied/i.test(message)) return 'Votre compte n’a pas l’autorisation de modifier ces informations. Si vous pensez qu’il s’agit d’une erreur, contactez un administrateur.'
+  if (/401|unauthorized|jeton invalide|expiré/i.test(message)) return 'Votre session a expiré. Reconnectez-vous puis réessayez.'
+  if (/current password|mot de passe actuel/i.test(message)) return 'Le mot de passe actuel saisi est incorrect. Vérifiez-le puis réessayez.'
+  if (/fetch|network|failed to/i.test(message)) return 'Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez.'
+  return message || 'Une erreur est survenue. Réessayez ou contactez un administrateur.'
+}
+
 interface ProfilPageProps { role: SessionUser['role'] }
 
 export function ProfilPage({ role }: ProfilPageProps) {
@@ -21,11 +42,12 @@ export function ProfilPage({ role }: ProfilPageProps) {
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const strength = passwordStrength(newPassword)
 
   useEffect(() => {
     apiGet<ProfilUtilisateur>('/api/profil')
       .then(setProfile)
-      .catch((e: Error) => setError(e.message))
+      .catch((e: Error) => setError(profileErrorMessage(e)))
       .finally(() => setLoading(false))
   }, [])
 
@@ -42,7 +64,7 @@ export function ProfilPage({ role }: ProfilPageProps) {
       setProfile(updated)
       setSuccess(text.profileUpdated)
       window.dispatchEvent(new Event('bibu:profile-updated'))
-    } catch (e) { setError((e as Error).message) }
+    } catch (e) { setError(profileErrorMessage(e)) }
     finally { setSaving(false) }
   }
 
@@ -50,6 +72,7 @@ export function ProfilPage({ role }: ProfilPageProps) {
     event.preventDefault()
     setError(''); setSuccess('')
     if (newPassword !== confirmPassword) { setError(text.passwordMismatch); return }
+    if (strength.score < 4) { setError('Renforcez votre mot de passe : 12 caractères minimum, majuscule, minuscule, chiffre et caractère spécial sont requis.'); return }
     setPasswordSaving(true)
     try {
       const result = await apiPut<{ message: string }>('/api/profil/mot-de-passe', {
@@ -58,7 +81,7 @@ export function ProfilPage({ role }: ProfilPageProps) {
       })
       setSuccess(result.message)
       setCurrentPassword(''); setNewPassword(''); setConfirmPassword('')
-    } catch (e) { setError((e as Error).message) }
+    } catch (e) { setError(profileErrorMessage(e)) }
     finally { setPasswordSaving(false) }
   }
 
@@ -107,7 +130,10 @@ export function ProfilPage({ role }: ProfilPageProps) {
           <div className="mb-5 flex items-start gap-3"><span className="rounded-xl bg-warning-soft p-2.5 text-on-warning-soft"><KeyRound size={19} /></span><div><h3 className="text-base font-bold">{text.password}</h3><p className="text-xs text-on-neutral-soft">{text.passwordDescription}</p></div></div>
           <div className="flex flex-col gap-4">
             <label className={labelClass}>{text.currentPassword}<input className={inputClass} type="password" autoComplete="current-password" required value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /></label>
-            <label className={labelClass}>{text.newPassword}<input className={inputClass} type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={newPassword} onChange={e => setNewPassword(e.target.value)} /><span className="mt-1 block text-xs font-normal text-on-neutral-soft">{text.minPassword}</span></label>
+            <label className={labelClass}>{text.newPassword}<input className={inputClass} type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={newPassword} onChange={e => setNewPassword(e.target.value)} /><span className="mt-1 block text-xs font-normal text-on-neutral-soft">{text.minPassword}</span>
+              <span className="mt-2 flex items-center justify-between text-xs font-medium" aria-live="polite"><span>Robustesse du mot de passe</span><span className={strength.score >= 4 ? 'text-success' : strength.score >= 3 ? 'text-warning' : 'text-danger'}>{strength.label}</span></span>
+              <span className="mt-1 flex gap-1" role="meter" aria-label={`Robustesse : ${strength.label}`} aria-valuemin={0} aria-valuemax={4} aria-valuenow={strength.score}>{[0, 1, 2, 3].map((segment) => <span key={segment} className={`h-1.5 flex-1 rounded-full ${segment < strength.score ? strength.score >= 4 ? 'bg-success' : strength.score >= 3 ? 'bg-warning' : 'bg-danger' : 'bg-surface-container-high'}`} />)}</span>
+            </label>
             <label className={labelClass}>{text.confirmPassword}<input className={inputClass} type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></label>
           </div>
           <button disabled={passwordSaving} className="mt-5 rounded-xl border border-outline px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-background disabled:opacity-60">{passwordSaving ? text.changingPassword : text.changePassword}</button>

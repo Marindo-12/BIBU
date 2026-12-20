@@ -33,6 +33,7 @@ public class PasswordResetService {
     private final JavaMailSender mailSender;
     private final PasswordEncoder passwordEncoder;
     private final AppareilFiableService appareilFiableService;
+    private final PasswordPolicy passwordPolicy;
     private final Clock clock;
     private final String smtpUsername;
     private final String smtpPassword;
@@ -44,6 +45,7 @@ public class PasswordResetService {
             JavaMailSender mailSender,
             PasswordEncoder passwordEncoder,
             AppareilFiableService appareilFiableService,
+            PasswordPolicy passwordPolicy,
             Clock clock,
             @Value("${spring.mail.username:}") String smtpUsername,
             @Value("${spring.mail.password:}") String smtpPassword,
@@ -54,6 +56,7 @@ public class PasswordResetService {
         this.mailSender = mailSender;
         this.passwordEncoder = passwordEncoder;
         this.appareilFiableService = appareilFiableService;
+        this.passwordPolicy = passwordPolicy;
         this.clock = clock;
         this.smtpUsername = smtpUsername;
         this.smtpPassword = smtpPassword;
@@ -111,7 +114,10 @@ public class PasswordResetService {
             throw lienInvalide();
         }
 
+        passwordPolicy.verifier(nouveauMotDePasse);
         utilisateur.setMotDePasseHash(passwordEncoder.encode(nouveauMotDePasse));
+        utilisateur.setEchecsConnexion(0);
+        utilisateur.setVerrouillageConnexionJusqua(null);
         utilisateur.setResetMotDePasseHash(null);
         utilisateur.setResetMotDePasseExpireLe(null);
         utilisateur.setResetMotDePasseDemandeLe(null);
