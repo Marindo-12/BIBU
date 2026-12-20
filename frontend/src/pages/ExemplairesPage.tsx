@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Barcode, ChevronDown, Pencil, Plus, Search, X } from 'lucide-react'
+import { Barcode, Camera, ChevronDown, Pencil, Plus, Search, X } from 'lucide-react'
 import { ApiError, apiGet, apiPatch, apiPost } from '../api'
 import { AnimatedErrorToast } from '../components/AnimatedErrorToast'
 import { BookCover } from '../components/BookCover'
@@ -139,6 +139,9 @@ export function ExemplairesPage() {
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
   const toastId = useRef(0)
   const codeInputRef = useRef<HTMLInputElement>(null)
+  const scanRegionId = 'copy-barcode-scan-region'
+  const [scanOpen, setScanOpen] = useState(false)
+  const [scanError, setScanError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
   const [newOuvrageId, setNewOuvrageId] = useState('')
@@ -169,6 +172,56 @@ export function ExemplairesPage() {
   }, [])
 
   useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    if (!scanOpen) return
+    let cancelled = false
+    let scanner: import('html5-qrcode').Html5Qrcode | null = null
+    void (async () => {
+      try {
+        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode')
+        if (cancelled) return
+        scanner = new Html5Qrcode(scanRegionId, {
+          verbose: false,
+          useBarCodeDetectorIfSupported: false,
+          formatsToSupport: [
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.CODE_39,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E,
+            Html5QrcodeSupportedFormats.QR_CODE,
+          ],
+        })
+        const target = document.getElementById(scanRegionId)
+        if (target) {
+          target.innerHTML = ''
+          target.style.width = '100%'
+          target.style.minHeight = '220px'
+        }
+        await scanner.start(
+          { facingMode: 'environment' },
+          {
+            fps: 10,
+            qrbox: { width: 280, height: 120 },
+          },
+          (text) => {
+            setNewCode(text.trim())
+            setCodeError(null)
+            setScanOpen(false)
+          },
+          () => undefined,
+        )
+      } catch {
+        setScanError('Caméra inaccessible. Vérifiez l’autorisation de caméra et ouvrez cette page en HTTPS (ou sur localhost). Vous pouvez aussi saisir le numéro manuellement.')
+      }
+    })()
+    return () => {
+      cancelled = true
+      if (scanner?.isScanning) void scanner.stop().catch(() => undefined)
+    }
+  }, [scanOpen])
 
   // Associe chaque exemplaire à son ouvrage (par idOuvrage si l'API le renvoie, sinon par titre)
   const rows = useMemo<Row[]>(() => {
@@ -461,6 +514,7 @@ export function ExemplairesPage() {
               </div>
             </Field>
             <Field label="Code-barres unique *">
+              <div className="flex gap-2">
               <input
                 type="text"
                 required
@@ -469,11 +523,23 @@ export function ExemplairesPage() {
                 aria-invalid={Boolean(codeError)}
                 aria-describedby={codeError ? 'exemplaire-code-error' : undefined}
                 onChange={(e) => { setNewCode(e.target.value); setCodeError(null) }}
-                placeholder="EX-2026-0912"
-                className={`${FIELD} ${codeError ? 'border-danger text-danger focus:border-danger focus:ring-danger' : ''}`}
+                placeholder="Scanner ou saisir le numéro de série"
+                className={`${FIELD} flex-1 ${codeError ? 'border-danger text-danger focus:border-danger focus:ring-danger' : ''}`}
               />
+              <button type="button" onClick={() => { setScanError(null); setScanOpen(true) }} className={`${BTN} shrink-0 border border-outline-strong bg-surface px-3 text-primary hover:bg-surface-container-low`} aria-label="Scanner le code-barres avec le téléphone">
+                <Camera className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Scanner</span>
+              </button>
+              </div>
               {codeError && <span id="exemplaire-code-error" role="alert" className="text-sm font-medium text-danger">{codeError}</span>}
             </Field>
+            {scanOpen && (
+              <div className="rounded-xl border border-outline bg-surface-container-low p-3">
+                <div id={scanRegionId} className="mx-auto w-full max-w-md overflow-hidden rounded-lg [&_video]:mx-auto [&_video]:block [&_video]:h-auto [&_video]:w-full [&_video]:object-cover" />
+                <p className="mt-2 text-xs text-on-neutral-soft">Pointez la caméra du téléphone vers le code-barres ou numéro de série.</p>
+                {scanError && <p role="alert" className="mt-2 text-sm text-danger">{scanError}</p>}
+                <button type="button" onClick={() => setScanOpen(false)} className="mt-2 text-sm font-semibold text-accent">Fermer le scanner</button>
+              </div>
+            )}
             <Field label="Rayon physique *">
               <input type="text" required value={newRayon} onChange={(e) => setNewRayon(e.target.value)} placeholder="Sciences — B2" className={FIELD} />
             </Field>
