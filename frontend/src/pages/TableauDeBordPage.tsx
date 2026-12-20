@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  AlertCircle, ArrowLeftRight, ArrowRight, BookCheck, BookCopy, BookPlus, Bookmark,
-  CalendarClock, LibraryBig, UserPlus,
+  AlertCircle, ArrowLeftRight, ArrowRight, BookCheck, BookCopy, BookPlus, Bookmark, CalendarClock, LibraryBig, UserPlus,
 } from 'lucide-react'
 import { apiGet } from '../api'
 import { useAppearance } from '../components/Appearance'
@@ -32,6 +31,7 @@ export function TableauDeBordPage({ onNavigate }: TableauDeBordPageProps) {
       .catch((error: Error) => { if (active) setLoadError(error.message) })
     return () => { active = false }
   }, [])
+
 
   if (!data) return <div className={`${CARD} p-6 text-sm text-on-neutral-soft`} role={loadError ? 'alert' : 'status'}>
     {loadError ? `${text.loadingError} ${loadError}` : text.loadingDashboard}
