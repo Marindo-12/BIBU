@@ -86,7 +86,23 @@ async function request<T>(url: string, options: RequestInit = {}, authenticate =
       // The response body was not JSON; keep its text as the error.
     }
     if (response.status === 401 && authenticate) clearAccessToken()
-    throw new ApiError(message || `Le serveur a répondu ${response.status}`, response.status, details)
+    const readableStatus: Record<number, string> = {
+      400: 'Certaines informations sont invalides. Vérifiez les champs et réessayez.',
+      401: 'Votre session a expiré. Reconnectez-vous puis réessayez.',
+      403: 'Votre compte ne dispose pas des droits nécessaires pour effectuer cette action.',
+      404: 'La page ou l’élément demandé est introuvable.',
+      409: 'Cette opération ne peut pas être effectuée avec les informations actuelles.',
+      413: 'Le fichier envoyé est trop volumineux.',
+      429: 'Trop de tentatives. Attendez un moment avant de réessayer.',
+      500: 'Une erreur interne est survenue. Réessayez plus tard ou contactez un administrateur.',
+      502: 'Le serveur est temporairement indisponible. Réessayez dans quelques instants.',
+      503: 'Le service est momentanément indisponible. Réessayez dans quelques instants.',
+    }
+    const genericMessages = new Set(['', text, `Le serveur a répondu ${response.status}`, 'Internal Server Error'])
+    const friendlyMessage = genericMessages.has(message.trim())
+      ? readableStatus[response.status] || 'Une erreur est survenue. Réessayez ou contactez un administrateur.'
+      : message
+    throw new ApiError(friendlyMessage, response.status, details)
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>

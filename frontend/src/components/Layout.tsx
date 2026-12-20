@@ -180,12 +180,15 @@ export function Layout({
 
   useEffect(() => {
     if (user.role !== 'ADHERENT') return
-    apiGet<PortailAdherentData>('/api/portail')
+    const loadMemberAlerts = () => apiGet<PortailAdherentData>('/api/portail')
       .then(data => setMemberAlerts({
         retards: data.mesEmprunts.filter(emprunt => emprunt.estEnRetard).length,
         reservations: data.mesReservations.filter(reservation => reservation.statutReservation === 'DISPONIBLE').length,
       }))
       .catch(() => setMemberAlerts({ retards: 0, reservations: 0 }))
+    loadMemberAlerts()
+    window.addEventListener('bibu:reservation-updated', loadMemberAlerts)
+    return () => window.removeEventListener('bibu:reservation-updated', loadMemberAlerts)
   }, [user.role, location.pathname])
 
   // Les chemins correspondent aux identifiants de page ('/' + PageId)
@@ -435,7 +438,7 @@ export function Layout({
                           <button type="button" onClick={() => handleNavigate('portail-adherent')} className="rounded-xl bg-danger-soft p-3 text-start text-xs font-semibold text-on-danger-soft">{t.memberLate(memberAlerts.retards)}</button>
                         )}
                         {!isStaff && notificationPrefs.alertesReservations && memberAlerts.reservations > 0 && (
-                          <button type="button" onClick={() => handleNavigate('portail-adherent')} className="rounded-xl bg-accent-soft p-3 text-start text-xs font-semibold text-on-accent-soft">{t.memberReady(memberAlerts.reservations)}</button>
+                          <button type="button" onClick={() => { handleNavigate('portail-adherent'); window.dispatchEvent(new Event('bibu:show-member-reservations')) }} className="rounded-xl bg-accent-soft p-3 text-start text-xs font-semibold text-on-accent-soft">{t.memberReady(memberAlerts.reservations)}</button>
                         )}
                         {notificationCount === 0 && (
                           <p className="rounded-xl bg-background p-3 text-xs text-on-neutral-soft">

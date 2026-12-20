@@ -1,14 +1,35 @@
-import { useState, useEffect } from 'react'
-import { apiGet, apiPatch } from '../api'
-import type { PortailAdherentData, AdherentEmpruntResume } from '../types'
+import { useState, useEffect, type ReactNode } from 'react'
+import { apiGet, apiPatch, apiPost } from '../api'
+import { AlertCircle, Bell, Bookmark, BookOpen, CalendarClock, Check, Clock3, Search, Sparkles } from 'lucide-react'
+import { BookCover } from '../components/BookCover'
+import type { Ouvrage, PortailAdherentData, AdherentEmpruntResume } from '../types'
+
+function SummaryCard({ icon, label, value, detail, highlight = false }: { icon: ReactNode; label: string; value: string | number; detail: string; highlight?: boolean }) {
+  return <article className={`rounded-2xl border p-4 shadow-sm ${highlight ? 'border-success bg-success-soft text-on-success-soft' : 'border-outline bg-surface'}`}>
+    <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold text-on-neutral-soft">{label}</span><span className="rounded-xl bg-surface-container-low p-2 text-primary">{icon}</span></div>
+    <p className="mt-3 text-2xl font-bold tabular-nums text-primary">{value}</p><p className="mt-1 text-xs text-on-neutral-soft">{detail}</p>
+  </article>
+}
 
 export function EspaceAdherentPage() {
   const [data, setData] = useState<PortailAdherentData | null>(null)
   const [activeTab, setActiveTab] = useState<'mes-emprunts' | 'mes-reservations' | 'profil'>('mes-emprunts')
   const [error, setError] = useState<string | null>(null)
+  const [ouvrages, setOuvrages] = useState<Ouvrage[]>([])
+  const [search, setSearch] = useState('')
+  const [reservingId, setReservingId] = useState<number | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
-    apiGet<PortailAdherentData>('/api/portail').then(setData).catch((err: Error) => setError(err.message))
+    Promise.all([apiGet<PortailAdherentData>('/api/portail'), apiGet<Ouvrage[]>('/api/ouvrages')])
+      .then(([portal, books]) => { setData(portal); setOuvrages(books) })
+      .catch((err: Error) => setError(err.message))
+  }, [])
+
+  useEffect(() => {
+    const showReservations = () => setActiveTab('mes-reservations')
+    window.addEventListener('bibu:show-member-reservations', showReservations)
+    return () => window.removeEventListener('bibu:show-member-reservations', showReservations)
   }, [])
 
   if (!data) {
@@ -20,6 +41,23 @@ export function EspaceAdherentPage() {
   }
 
   const adherent = data.adherent
+  const q = search.trim().toLocaleLowerCase('fr')
+  const livresFiltres = ouvrages.filter((o) => !q || `${o.titre} ${o.auteursLabel} ${o.isbn} ${o.domaine}`.toLocaleLowerCase('fr').includes(q))
+  const reservationsActives = data.mesReservations.filter((r) => r.statutReservation === 'EN_ATTENTE' || r.statutReservation === 'DISPONIBLE')
+  const reservationsDisponibles = reservationsActives.filter((r) => r.statutReservation === 'DISPONIBLE')
+
+  async function reserver(ouvrage: Ouvrage) {
+    setReservingId(ouvrage.id); setError(null); setNotice(null)
+    try {
+      const reservation = await apiPost<{ statutReservation: string }>('/api/reservations', { idOuvrage: ouvrage.id })
+      setData(await apiGet<PortailAdherentData>('/api/portail'))
+      window.dispatchEvent(new Event('bibu:reservation-updated'))
+      setNotice(reservation.statutReservation === 'DISPONIBLE'
+        ? `« ${ouvrage.titre} » est prêt à retirer au guichet. Vous avez 48 heures.`
+        : `Votre réservation de « ${ouvrage.titre} » est ajoutée à la file d’attente.`)
+    } catch (err) { setError((err as Error).message) }
+    finally { setReservingId(null) }
+  }
 
   return (
     <>
@@ -37,6 +75,43 @@ export function EspaceAdherentPage() {
           </span>
         </div>
       </div>
+
+      {error && <div role="alert" className="flex items-start gap-3 rounded-2xl border border-danger bg-danger-soft p-4 text-sm text-on-danger-soft"><AlertCircle size={18} className="mt-0.5 shrink-0" />{error}</div>}
+      {notice && <div role="status" className="flex items-start gap-3 rounded-2xl border border-success bg-success-soft p-4 text-sm text-on-success-soft"><Check size={18} className="mt-0.5 shrink-0" />{notice}</div>}
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <SummaryCard icon={<BookOpen size={18} />} label="Emprunts en cours" value={data.mesEmprunts.length} detail={`${data.mesEmprunts.filter((e) => e.estEnRetard).length} en retard`} />
+        <SummaryCard icon={<Bookmark size={18} />} label="Réservations actives" value={reservationsActives.length} detail="En attente ou à retirer" />
+        <SummaryCard icon={<Bell size={18} />} label="Prêtes à retirer" value={reservationsDisponibles.length} detail={reservationsDisponibles.length ? 'Retrait sous 48 heures' : 'Aucune actuellement'} highlight={reservationsDisponibles.length > 0} />
+        <SummaryCard icon={<CalendarClock size={18} />} label="Quota d’emprunt" value={`${adherent.nbEmpruntsActifs} / ${adherent.quotaEmprunt}`} detail={adherent.estBloque ? adherent.motifBlocage || 'Compte bloqué' : 'Compte actif'} />
+      </section>
+
+      {reservationsDisponibles.length > 0 && <section className="rounded-2xl border border-success bg-success-soft p-5 text-on-success-soft">
+        <div className="flex items-center gap-2 font-semibold"><Sparkles size={18} />Vos livres vous attendent</div>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">{reservationsDisponibles.map((r) => <li key={r.id} className="rounded-xl bg-surface/70 p-3"><strong className="block">{r.titreOuvrage}</strong><span className="mt-1 flex items-center gap-1.5 text-sm"><Clock3 size={14} />{r.heuresRestantes != null ? `À retirer dans ${Math.max(0, r.heuresRestantes)} h` : 'À retirer sous 48 heures'}{r.codeBarresAttribue ? ` · Exemplaire ${r.codeBarresAttribue}` : ''}</span></li>)}</ul>
+      </section>}
+
+      <section className="rounded-2xl border border-outline bg-surface p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-accent"><BookOpen size={15} /> Catalogue en ligne</p><h2 className="mt-1 text-xl font-bold text-primary">Trouvez votre prochain livre</h2><p className="mt-1 text-sm text-on-neutral-soft">Réservez un ouvrage disponible ou rejoignez sa file d’attente.</p></div>
+          <label className="relative block w-full sm:w-80"><Search size={17} className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-on-neutral-soft" /><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Titre, auteur, ISBN…" aria-label="Rechercher un ouvrage" className="h-11 w-full rounded-xl border border-outline bg-background ps-10 pe-3 text-sm outline-none focus:border-accent" /></label>
+        </div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {livresFiltres.slice(0, 12).map((ouvrage) => {
+            const dejaReserve = reservationsActives.some((r) => r.idOuvrage === ouvrage.id)
+            return <article key={ouvrage.id} className="flex min-w-0 gap-3 rounded-2xl border border-outline p-3">
+              <BookCover src={ouvrage.couvertureUrl} alt={`Couverture ${ouvrage.titre}`} className="h-24 w-16 shrink-0 rounded-lg border border-outline object-cover" />
+              <div className="flex min-w-0 flex-1 flex-col items-start">
+                <h3 className="line-clamp-2 text-sm font-bold text-on-surface">{ouvrage.titre}</h3>
+                <p className="mt-1 line-clamp-1 text-xs text-on-neutral-soft">{ouvrage.auteursLabel || ouvrage.editeur}</p>
+                <span className={`mt-2 rounded-full px-2 py-1 text-xs font-semibold ${ouvrage.disponibles > 0 ? 'bg-success-soft text-on-success-soft' : 'bg-warning-soft text-on-warning-soft'}`}>{ouvrage.disponibles > 0 ? `${ouvrage.disponibles} disponible(s)` : 'File d’attente'}</span>
+                <button type="button" disabled={dejaReserve || reservingId === ouvrage.id || adherent.estBloque} onClick={() => void reserver(ouvrage)} className="mt-auto pt-3 text-start text-xs font-bold text-accent disabled:cursor-not-allowed disabled:text-on-neutral-soft">{dejaReserve ? 'Réservation déjà active' : reservingId === ouvrage.id ? 'Réservation…' : adherent.estBloque ? 'Compte à régulariser' : ouvrage.disponibles > 0 ? 'Réserver ce livre →' : 'Rejoindre la file →'}</button>
+              </div>
+            </article>
+          })}
+        </div>
+        {livresFiltres.length === 0 && <p className="py-10 text-center text-sm text-on-neutral-soft">Aucun livre ne correspond à cette recherche.</p>}
+      </section>
 
       <div className="flex flex-wrap gap-gutter-sm mb-gutter-lg" role="tablist">
         <button
@@ -128,9 +203,9 @@ export function EspaceAdherentPage() {
                       </span>
                     </td>
                     <td className="px-gutter-md py-gutter-sm font-mono text-body-sm text-on-neutral-soft">{r.codeBarresAttribue || '—'}</td>
-                    <td className="px-gutter-md py-gutter-sm font-label text-label-md">{r.dateExpiration || '—'}</td>
+                    <td className="px-gutter-md py-gutter-sm font-label text-label-md">{r.statutReservation === 'DISPONIBLE' && r.heuresRestantes != null ? `${Math.max(0, r.heuresRestantes)} h restantes` : r.dateExpiration ? new Date(r.dateExpiration).toLocaleString('fr-FR') : '—'}</td>
                     <td className="px-gutter-md py-gutter-sm">
-                      {r.statutReservation === 'EN_ATTENTE' && (
+                      {(r.statutReservation === 'EN_ATTENTE' || r.statutReservation === 'DISPONIBLE') && (
                         <button
                           type="button"
                           onClick={async () => {
