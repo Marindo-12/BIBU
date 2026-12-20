@@ -321,8 +321,8 @@ function StaffRoutes() {
     <ProtectedRoute allowedRoles={['ADMIN', 'BIBLIOTHECAIRE']}>
       <Routes>
         <Route element={<StaffLayout />}>
-          <Route path="/tableau-de-bord" element={has('VOIR_TABLEAU') ? (user!.role === 'ADMIN' && has('VOIR_STATISTIQUES')
-            ? <AdminDashboardPage onNavigate={handleNavigate} />
+          <Route path="/tableau-de-bord" element={has('VOIR_TABLEAU') ? (user!.role === 'ADMIN'
+            ? <AdminDashboardPage onNavigate={handleNavigate} privileges={privileges} />
             : <TableauDeBordPage onNavigate={handleNavigate} />) : <Navigate to={fallback} replace />} />
           <Route path="/catalogue" element={has('GERER_CATALOGUE') ? <CataloguePage role={user!.role} onOpenOuvrage={handleOpenOuvrage} onEditOuvrage={handleEditOuvrage} /> : <Navigate to={fallback} replace />} />
           <Route path="/detail-ouvrage/:id" element={has('GERER_CATALOGUE') ? <DetailOuvragePageRoute canLoadAdherents={has('GERER_ADHERENTS') || has('GERER_CIRCULATION')} /> : <Navigate to={fallback} replace />} />
