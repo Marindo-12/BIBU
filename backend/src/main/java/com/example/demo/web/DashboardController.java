@@ -230,7 +230,8 @@ public class DashboardController {
             long totalExemplaires,
             RepartitionExemplaires repartitionExemplaires,
             List<TopOuvrage> topOuvrages,
-            List<ParCategorie> parCategorie
+            List<ParCategorie> parCategorie,
+            List<SerieEmprunt> serieEmprunts
     ) {}
 
     public record RepartitionExemplaires(
@@ -250,8 +251,15 @@ public class DashboardController {
             Integer id,
             String nomCategorie,
             long prets,
+            long retards,
             String tauxRetard,
             boolean enAlerte
+    ) {}
+
+    public record SerieEmprunt(
+            LocalDate jour,
+            long emprunts,
+            long retours
     ) {}
 
     @GetMapping("/statistiques")
@@ -303,13 +311,45 @@ public class DashboardController {
                             rs.getInt("id"),
                             rs.getString("nom_categorie"),
                             prets,
+                            retards,
                             tauxRetard,
                             enAlerte
                     );
                 })
                 .list();
 
-        return new StatistiquesData(totalExemplaires, repartition, topOuvrages, parCategorie);
+        List<SerieEmprunt> serieEmprunts = jdbc.sql("""
+                WITH RECURSIVE jours AS (
+                    SELECT DATE_SUB(CURDATE(), INTERVAL 364 DAY) AS jour
+                    UNION ALL
+                    SELECT DATE_ADD(jour, INTERVAL 1 DAY) FROM jours WHERE jour < CURDATE()
+                )
+                SELECT j.jour,
+                       COALESCE(e.emprunts, 0) AS emprunts,
+                       COALESCE(r.retours, 0) AS retours
+                FROM jours j
+                LEFT JOIN (
+                    SELECT DATE(date_emprunt) AS jour, COUNT(*) AS emprunts
+                    FROM emprunter
+                    WHERE date_emprunt >= DATE_SUB(CURDATE(), INTERVAL 364 DAY)
+                    GROUP BY DATE(date_emprunt)
+                ) e ON e.jour = j.jour
+                LEFT JOIN (
+                    SELECT DATE(date_retour_effective) AS jour, COUNT(*) AS retours
+                    FROM emprunter
+                    WHERE date_retour_effective >= DATE_SUB(CURDATE(), INTERVAL 364 DAY)
+                    GROUP BY DATE(date_retour_effective)
+                ) r ON r.jour = j.jour
+                ORDER BY j.jour
+                """)
+                .query((rs, i) -> new SerieEmprunt(
+                        rs.getObject("jour", LocalDate.class),
+                        rs.getLong("emprunts"),
+                        rs.getLong("retours")
+                ))
+                .list();
+
+        return new StatistiquesData(totalExemplaires, repartition, topOuvrages, parCategorie, serieEmprunts);
     }
 
     // ==================== PORTAIL ADHERENT ====================

@@ -237,7 +237,8 @@ export interface StatistiquesData {
     indisponible: number
   }
   topOuvrages: Array<{ id: number; titre: string; prets: number }>
-  parCategorie: Array<{ id: number; nomCategorie: string; prets: number; tauxRetard: string; enAlerte: boolean }>
+  parCategorie: Array<{ id: number; nomCategorie: string; prets: number; retards?: number; tauxRetard: string; enAlerte: boolean }>
+  serieEmprunts?: Array<{ jour: string; emprunts: number; retours: number }>
 }
 
 export interface CategorieProfil {

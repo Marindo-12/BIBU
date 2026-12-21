@@ -512,13 +512,6 @@ export function CataloguePage({
     })
   }, [initialQuery])
 
-  const hasActiveFilters = Object.entries(filters).some(
-    ([key, value]) =>
-      key === 'query'
-        ? Boolean(value.trim())
-        : value !== 'ALL'
-  )
-
   // ====================================================
   // DYNAMIC FILTER OPTIONS
   // ====================================================
