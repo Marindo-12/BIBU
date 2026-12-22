@@ -39,7 +39,7 @@ public class Reservation {
     private LocalDateTime dateRetrait;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_exemplaire_attribue")
+    @JoinColumn(name = "id_exemplaire_attribue", referencedColumnName = "id_exemplaire")
     private Exemplaire exemplaireAttribue;
 
     private LocalDateTime dateAnnulation;
