@@ -1,0 +1,70 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-23T01:14:47.714+01:00  INFO 9232 --- [           main] com.example.demo.DemoApplication         : Starting DemoApplication v0.0.1-SNAPSHOT using Java 25 with PID 9232 (C:\Users\hp\BIBU\backend\target\demo-0.0.1-SNAPSHOT.jar started by hp in C:\Users\hp\BIBU\backend)
+2026-12-23T01:14:47.719+01:00  INFO 9232 --- [           main] com.example.demo.DemoApplication         : The following 1 profile is active: "testdata"
+2026-12-23T01:14:49.746+01:00  INFO 9232 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-23T01:14:49.900+01:00  INFO 9232 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 132 ms. Found 10 JPA repository interfaces.
+2026-12-23T01:14:51.275+01:00  INFO 9232 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8083 (http)
+2026-12-23T01:14:51.307+01:00  INFO 9232 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-23T01:14:51.307+01:00  INFO 9232 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-12-23T01:14:51.369+01:00  INFO 9232 --- [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 3542 ms
+2026-12-23T01:14:51.769+01:00  INFO 9232 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-23T01:14:52.267+01:00  INFO 9232 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@8432469
+2026-12-23T01:14:52.270+01:00  INFO 9232 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-23T01:14:52.331+01:00  INFO 9232 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:mysql://localhost:3307/bibliotheque (MySQL 8.4)
+2026-12-23T01:14:52.551+01:00  INFO 9232 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 11 migrations (execution time 00:00.074s)
+2026-12-23T01:14:52.596+01:00  INFO 9232 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema `bibliotheque`: 11
+2026-12-23T01:14:52.605+01:00  INFO 9232 --- [           main] o.f.core.internal.command.DbMigrate      : Schema `bibliotheque` is up to date. No migration necessary.
+2026-12-23T01:14:52.800+01:00  INFO 9232 --- [           main] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-23T01:14:52.890+01:00  INFO 9232 --- [           main] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.4.15.Final
+2026-12-23T01:14:53.409+01:00  INFO 9232 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-23T01:14:53.509+01:00  INFO 9232 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:mysql://localhost:3307/bibliotheque]
+	Database driver: MySQL Connector/J
+	Database dialect: MySQLDialect
+	Database version: 8.4.13
+	Default catalog/schema: bibliotheque/undefined
+	Autocommit mode: undefined/unknown
+	Isolation level: REPEATABLE_READ [default REPEATABLE_READ]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-23T01:14:55.053+01:00  INFO 9232 --- [           main] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-23T01:14:55.117+01:00  INFO 9232 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-23T01:14:55.219+01:00  INFO 9232 --- [           main] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-23T01:14:56.473+01:00  INFO 9232 --- [           main] o.s.boot.web.servlet.RegistrationBean    : Filter jwtAuthenticationFilterRegistration was not registered (disabled)
+2026-12-23T01:14:57.293+01:00  INFO 9232 --- [           main] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name utilisateurUserDetailsService
+2026-12-23T01:14:57.415+01:00  WARN 9232 --- [           main] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-12-23T01:14:58.457+01:00  INFO 9232 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8083 (http) with context path '/'
+2026-12-23T01:14:58.515+01:00  INFO 9232 --- [           main] com.example.demo.DemoApplication         : Started DemoApplication in 11.625 seconds (process running for 12.75)
+2026-12-23T01:14:58.524+01:00  INFO 9232 --- [           main] com.example.demo.config.TestDataSeeder   : === Profil 'testdata' actif : lancement de la génération de données de test ===
+2026-12-23T01:14:58.530+01:00  INFO 9232 --- [           main] c.e.demo.service.TestDataGenerator       : === Début de la génération des données de test ===
+2026-12-23T01:14:58.682+01:00  INFO 9232 --- [           main] c.e.demo.service.TestDataGenerator       : Catégories : 2
+2026-12-23T01:14:58.739+01:00  INFO 9232 --- [           main] c.e.demo.service.TestDataGenerator       : Auteurs : 149
+2026-12-23T01:14:58.765+01:00  INFO 9232 --- [           main] c.e.demo.service.TestDataGenerator       : Ouvrages : 107
+2026-12-23T01:14:58.814+01:00  INFO 9232 --- [           main] c.e.demo.service.TestDataGenerator       : Exemplaires : 173
+2026-12-23T01:14:58.845+01:00  INFO 9232 --- [           main] c.e.demo.service.TestDataGenerator       : Adhérents : 52
+2026-12-23T01:14:58.867+01:00  INFO 9232 --- [           main] c.e.demo.service.TestDataGenerator       : Emprunts : 55
+2026-12-23T01:14:58.886+01:00  INFO 9232 --- [           main] c.e.demo.service.TestDataGenerator       : Réservations : 119
+2026-12-23T01:14:58.966+01:00  INFO 9232 --- [           main] c.e.demo.service.TestDataGenerator       : Comptes personnel : 4
+2026-12-23T01:14:58.966+01:00  INFO 9232 --- [           main] c.e.demo.service.TestDataGenerator       : === Génération des données de test terminée ===
+2026-12-23T01:14:58.978+01:00  INFO 9232 --- [           main] com.example.demo.config.TestDataSeeder   : === Génération de données de test terminée en 453 ms ===
+2026-12-23T01:15:14.284+01:00  INFO 9232 --- [nio-8083-exec-2] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-23T01:15:14.289+01:00  INFO 9232 --- [nio-8083-exec-2] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-23T01:15:14.289+01:00  INFO 9232 --- [nio-8083-exec-2] o.s.web.servlet.DispatcherServlet        : Completed initialization in 0 ms
+2026-12-23T09:47:50.183+01:00  WARN 9232 --- [l-1:housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=7h40m57s577ms508µs700ns).
+2026-12-23T10:38:28.088+01:00  WARN 9232 --- [l-1:housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=1m39s51ms830µs900ns).
+2026-12-23T11:00:16.697+01:00  WARN 9232 --- [l-1:housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=2m18s239ms683µs200ns).
+2026-12-23T11:32:26.780+01:00  WARN 9232 --- [l-1:housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=30m10s45ms701µs900ns).
+2026-12-23T20:51:00.897+01:00  WARN 9232 --- [l-1:housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=9h18m45s973ms752µs600ns).
+2026-12-23T20:58:18.089+01:00  WARN 9232 --- [l-1:housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=6m17s164ms671µs800ns).
+2026-12-23T23:24:48.472+01:00  WARN 9232 --- [l-1:housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=1h57m59s911ms10µs800ns).

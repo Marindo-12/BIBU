@@ -725,7 +725,8 @@ public class TestDataGenerator {
 
     private void ensureReservations(List<Adherent> adherents, List<Ouvrage> ouvrages, List<Exemplaire> exemplaires) {
         long existingCount = reservationRepository.count();
-        if (existingCount >= 20) {
+        // Increase threshold to allow more reservations
+        if (existingCount >= 100) {
             return;
         }
 
@@ -739,8 +740,8 @@ public class TestDataGenerator {
 
         LocalDateTime now = LocalDateTime.now();
 
-        // 1. Réservations EN_ATTENTE (file d'attente)
-        int nbEnAttente = 10;
+        // 1. Réservations EN_ATTENTE (file d'attente) - plus de réservations
+        int nbEnAttente = 50;
         for (int i = 0; i < nbEnAttente; i++) {
             Adherent adherent = adherents.get(random.nextInt(adherents.size()));
             if (adherent.getStatutAdherent() != StatutAdherent.ACTIF) continue;
@@ -764,7 +765,7 @@ public class TestDataGenerator {
         }
 
         // 2. Réservations DISPONIBLE (exemplaire mis à disposition, 48h pour retirer)
-        int nbDisponible = 8;
+        int nbDisponible = 25;
         for (int i = 0; i < nbDisponible && !dispoExemplaires.isEmpty(); i++) {
             Adherent adherent = adherents.get(random.nextInt(adherents.size()));
             if (adherent.getStatutAdherent() != StatutAdherent.ACTIF) continue;
@@ -798,7 +799,7 @@ public class TestDataGenerator {
         }
 
         // 3. Réservations SATISFAITE (retirées, devenues emprunts)
-        int nbSatisfaite = 5;
+        int nbSatisfaite = 15;
         for (int i = 0; i < nbSatisfaite && !reserveExemplaires.isEmpty(); i++) {
             Adherent adherent = adherents.get(random.nextInt(adherents.size()));
             if (adherent.getStatutAdherent() != StatutAdherent.ACTIF) continue;
@@ -835,7 +836,7 @@ public class TestDataGenerator {
         }
 
         // 4. Réservations EXPIREE (non retirées dans les 48h)
-        int nbExpiree = 3;
+        int nbExpiree = 10;
         for (int i = 0; i < nbExpiree; i++) {
             Adherent adherent = adherents.get(random.nextInt(adherents.size()));
             Ouvrage ouvrage = ouvrages.get(random.nextInt(ouvrages.size()));
@@ -861,7 +862,7 @@ public class TestDataGenerator {
         }
 
         // 5. Réservations ANNULEE
-        int nbAnnulee = 3;
+        int nbAnnulee = 10;
         for (int i = 0; i < nbAnnulee; i++) {
             Adherent adherent = adherents.get(random.nextInt(adherents.size()));
             Ouvrage ouvrage = ouvrages.get(random.nextInt(ouvrages.size()));
