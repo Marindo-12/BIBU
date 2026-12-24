@@ -19,10 +19,10 @@ Configuration locale pour l'adresse d'envoi demandée :
 ```env
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
-SMTP_USERNAME=marindodkh@gmail.com
+SMTP_USERNAME=<your_email>@gmail.com
 SMTP_PASSWORD=<mot-de-passe-d-application-Google-sans-espaces>
-SMTP_FROM=marindodkh@gmail.com
-BOOTSTRAP_ADMIN_EMAIL=douakhmohamed83@gmail.com
+SMTP_FROM=<your_email>@gmail.com
+BOOTSTRAP_ADMIN_EMAIL=<your_email>@gmail.com
 ```
 
 Ne commitez jamais `.env` et remplacez les valeurs d'exemple par des secrets uniques. Pour produire une clé JWT dans PowerShell :
