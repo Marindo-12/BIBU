@@ -110,11 +110,18 @@ public class EmpruntService {
     }
 
     public EmpruntResultat prolonger(Integer idEmprunt) {
+        return prolonger(idEmprunt, null);
+    }
+
+    public EmpruntResultat prolonger(Integer idEmprunt, Integer idAdherentAutorise) {
         LocalDateTime maintenant = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         Emprunt emprunt = emprunts.findForUpdate(idEmprunt)
                 .orElseThrow(() -> introuvable("Emprunt introuvable"));
         if (emprunt.getStatutEmprunt() != StatutEmprunt.EN_COURS) {
             throw refus("Cet emprunt n'est pas en cours");
+        }
+        if (idAdherentAutorise != null && !emprunt.getAdherent().getId().equals(idAdherentAutorise)) {
+            throw refus("Cet emprunt appartient à un autre adhérent");
         }
 
         Adherent adherent = emprunt.getAdherent();
@@ -127,8 +134,8 @@ public class EmpruntService {
         }
 
         // Vérifier s'il y a une réservation en attente sur cet exemplaire
-        boolean aReservation = reservations.existsByExemplaireAttribueIdAndStatutReservation(
-                emprunt.getExemplaire().getId(), StatutReservation.EN_ATTENTE);
+        boolean aReservation = reservations.existsByOuvrageIdAndStatutReservation(
+                emprunt.getExemplaire().getOuvrage().getId(), StatutReservation.EN_ATTENTE);
         if (aReservation) {
             throw refus("Une réservation est en attente sur cet exemplaire");
         }

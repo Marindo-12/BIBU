@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.*;
@@ -124,8 +125,13 @@ public class EmpruntController {
     }
 
     @PatchMapping("/{id}/prolonger")
-    public EmpruntResultat prolonger(@PathVariable Integer id) {
-        return service.prolonger(id);
+    public EmpruntResultat prolonger(@PathVariable Integer id, Authentication authentication) {
+        Integer idAdherentAutorise = null;
+        if (authentication != null && authentication.getPrincipal() instanceof com.example.demo.entity.Utilisateur utilisateur
+                && utilisateur.getAdherent() != null) {
+            idAdherentAutorise = utilisateur.getAdherent().getId();
+        }
+        return service.prolonger(id, idAdherentAutorise);
     }
 
     public record DemandeRetour(@NotBlank String codeBarres) {}
