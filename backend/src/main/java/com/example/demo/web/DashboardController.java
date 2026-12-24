@@ -412,7 +412,7 @@ public class DashboardController {
         Integer adherentId = utilisateur.getAdherent().getId();
         // Adhérent
         AdherentPortail adherent = jdbc.sql("""
-                SELECT a.id_adherent, a.id_categorie, a.nom, a.prenom, a.numero, a.numero_inscription,
+                SELECT a.id_adherent, a.id_categorie, a.nom, a.prenom, a.numero_inscription,
                        a.email, a.telephone, a.adresse, a.date_inscription,
                        a.statut_adherent, c.nom_categorie, c.quota_emprunt, c.duree_emprunt_jours
                 FROM adherent a
@@ -436,7 +436,7 @@ public class DashboardController {
                             rs.getInt("id_categorie"),
                             rs.getString("nom"),
                             rs.getString("prenom"),
-                            rs.getString("numero"),
+                            rs.getString("numero_inscription"),
                             rs.getString("numero_inscription"),
                             rs.getString("email"),
                             rs.getString("telephone"),
