@@ -34,6 +34,7 @@ public class TestDataGenerator {
     private final EmpruntRepository empruntRepository;
     private final ReservationRepository reservationRepository;
     private final UtilisateurRepository utilisateurRepository;
+    private final EcrireRepository ecrireRepository;
     private final PasswordEncoder passwordEncoder;
 
     // Données sources pour la génération
@@ -287,6 +288,8 @@ public class TestDataGenerator {
         // 3. Ouvrages (50+)
         List<Ouvrage> ouvrages = ensureOuvrages(auteurs);
         log.info("Ouvrages : {}", ouvrages.size());
+        ensureLiensAuteurs(ouvrages, auteurs);
+        log.info("Liens auteur-ouvrage : {}", ecrireRepository.count());
 
         // 4. Exemplaires (100+)
         List<Exemplaire> exemplaires = ensureExemplaires(ouvrages);
@@ -397,6 +400,51 @@ public class TestDataGenerator {
         }
 
         return auteurRepository.saveAll(auteurs);
+    }
+
+    private void ensureLiensAuteurs(List<Ouvrage> ouvrages, List<Auteur> auteurs) {
+        if (auteurs.isEmpty() || ouvrages.isEmpty()) {
+            return;
+        }
+        Random random = new Random(2024);
+        List<Ecrire> liensExistants = ecrireRepository.findAll();
+        List<Ecrire> liens = new ArrayList<>();
+        Set<Integer> ouvragesAvecAuteur = liensExistants.stream()
+                .map(lien -> lien.getOuvrage().getId())
+                .collect(Collectors.toSet());
+        Set<String> dejaLie = liensExistants.stream()
+                .map(lien -> lien.getOuvrage().getId() + ":" + lien.getAuteur().getId())
+                .collect(Collectors.toSet());
+
+        for (Ouvrage ouvrage : ouvrages) {
+            if (ouvragesAvecAuteur.contains(ouvrage.getId())) {
+                continue;
+            }
+            int nombreAuteurs = 1 + random.nextInt(2);
+            Set<Integer> selection = new HashSet<>();
+            while (selection.size() < nombreAuteurs) {
+                selection.add(random.nextInt(auteurs.size()));
+            }
+
+            short ordre = 1;
+            for (Integer index : selection) {
+                Auteur auteur = auteurs.get(index);
+                String cle = ouvrage.getId() + ":" + auteur.getId();
+                if (!dejaLie.add(cle)) {
+                    continue;
+                }
+                Ecrire lien = new Ecrire();
+                lien.setId(new EcrireId(ouvrage.getId(), auteur.getId()));
+                lien.setOuvrage(ouvrage);
+                lien.setAuteur(auteur);
+                lien.setOrdreAuteur(ordre++);
+                lien.setRoleAuteur(RoleAuteur.AUTEUR);
+                liens.add(lien);
+            }
+        }
+        if (!liens.isEmpty()) {
+            ecrireRepository.saveAll(liens);
+        }
     }
 
     private List<Ouvrage> ensureOuvrages(List<Auteur> auteurs) {

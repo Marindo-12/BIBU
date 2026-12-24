@@ -121,6 +121,18 @@
     color: #aeb8c6;
   }
 
+  .dark .text-primary {
+    color: #dbeafe;
+  }
+
+  .dark .text-accent {
+    color: #99f6e4;
+  }
+
+  .dark .text-info {
+    color: #bfdbfe;
+  }
+
   html {
     font-size: 16px;
     -webkit-font-smoothing: antialiased;
