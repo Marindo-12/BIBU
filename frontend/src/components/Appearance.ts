@@ -8,7 +8,7 @@ interface Prefs { mode: Mode; lang: Lang; palette: PaletteId }
 type Tokens = Record<string, string>
 
 const KEY = 'bibu:appearance'
-const DEFAULTS: Prefs = { mode: 'system', lang: 'fr', palette: 'ocean' }
+const DEFAULTS: Prefs = { mode: 'light', lang: 'fr', palette: 'ocean' }
 
 /* ---------- Couleurs : neutres communs + 3 systèmes (primary / accent) ---------- */
 const NEUTRALS: Record<'light' | 'dark', Tokens> = {
@@ -20,8 +20,8 @@ const NEUTRALS: Record<'light' | 'dark', Tokens> = {
     info: '#2563a6', 'info-soft': '#dbeafe', 'on-info-soft': '#1e40af',
   },
   dark: {
-    background: '#0d1015', 'on-background': '#e8ebf0', surface: '#151a21', 'surface-container': '#1b212a', 'surface-container-low': '#1c222b', 'surface-container-high': '#252d38', 'surface-container-highest': '#303a48',
-    outline: '#262d38', 'outline-strong': '#364050', 'on-surface': '#e8ebf0', 'on-surface-variant': '#c2cad5', 'on-neutral-soft': '#98a2b3',
+    background: '#0d1015', 'on-background': '#f8fafc', surface: '#151a21', 'surface-container': '#1b212a', 'surface-container-low': '#1c222b', 'surface-container-high': '#252d38', 'surface-container-highest': '#303a48',
+    outline: '#262d38', 'outline-strong': '#364050', 'on-surface': '#f8fafc', 'on-surface-variant': '#dbe3ec', 'on-neutral-soft': '#c5cfdb',
     danger: '#f87171', 'on-danger': '#1a0b0b', 'danger-soft': '#3a1618', 'on-danger-soft': '#fecaca', success: '#4ade80',
     'success-soft': '#12321f', 'on-success-soft': '#86efac', warning: '#fbbf24', 'warning-soft': '#352812', 'on-warning-soft': '#fde68a',
     info: '#60a5fa', 'info-soft': '#142d47', 'on-info-soft': '#bfdbfe',

@@ -59,3 +59,7 @@ Chaque ouvrage nécessite un `titre`. ISBN et année sont facultatifs; lorsqu'il
 Le serveur vérifie les contraintes et les doublons en base avant toute écriture. L'import entier est transactionnel : une erreur invalide le lot et aucun ouvrage, auteur, lien `ecrire` ou exemplaire n'est conservé. Les auteurs existants ou répétés dans le lot sont réutilisés en comparant leur nom et prénom sans tenir compte de la casse ni des espaces superflus. La réponse donne le nombre d'ouvrages, auteurs créés/réutilisés, exemplaires et éléments ignorés (liens d'auteur dupliqués dans un même ouvrage). Aucune migration de schéma n'est nécessaire.
 
 La suppression d'un ouvrage est disponible via `DELETE /api/ouvrages/{id}` pour les rôles ADMIN et BIBLIOTHECAIRE. Elle est refusée avec `409 Conflict` si l'ouvrage possède encore des exemplaires ou réservations afin de préserver l'historique et les relations.
+
+Chaque ouvrage peut définir `dureeEmpruntJours` entre 1 et 30 jours. Lorsqu’elle n’est pas définie, la durée de la catégorie de l’adhérent reste utilisée comme valeur de repli. Cette durée est reprise pour les nouveaux prêts et les prolongations.
+
+Les emprunts proches de leur échéance affichent un rappel dans les 5 derniers jours. Le planificateur envoie aussi un e-mail de rappel quand l’échéance approche ou quand un retour devient en retard, selon la préférence `alertesRetards` du profil adhérent. Dans le registre des emprunts, un retard permet de retourner l’ouvrage ou de le déclarer perdu avec une observation obligatoire.

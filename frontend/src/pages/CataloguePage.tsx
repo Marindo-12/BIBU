@@ -450,6 +450,7 @@ export function CataloguePage({
   const [newDomaine, setNewDomaine] = useState('')
   const [newLangue, setNewLangue] = useState('Français')
   const [idAuteur, setIdAuteur] = useState('')
+  const [dureeEmpruntJours, setDureeEmpruntJours] = useState(14)
   const [coverFile, setCoverFile] = useState<File | null>(null)
 
   const staff = role !== 'ADHERENT'
@@ -715,6 +716,7 @@ export function CataloguePage({
     setNewDomaine('')
     setNewLangue('Français')
     setIdAuteur('')
+    setDureeEmpruntJours(14)
     setCoverFile(null)
   }
 
@@ -737,6 +739,7 @@ export function CataloguePage({
         langue: newLangue,
         idAuteur: idAuteur ? Number(idAuteur) : undefined,
         couvertureUrl,
+        dureeEmpruntJours,
       })
 
       resetCreateForm()
@@ -1517,6 +1520,7 @@ export function CataloguePage({
           existingOuvrages={ouvrages}
           onClose={() => setImportOpen(false)}
           onImported={refresh}
+          role={role}
         />
       )}
 
@@ -1637,6 +1641,18 @@ export function CataloguePage({
                 <option>Espagnol</option>
                 <option>Autre</option>
               </select>
+            </Field>
+
+            <Field label="Durée d’emprunt (1 à 30 jours)">
+              <input
+                type="number"
+                required
+                min={1}
+                max={30}
+                value={dureeEmpruntJours}
+                onChange={e => setDureeEmpruntJours(Math.max(1, Math.min(30, Number(e.target.value))))}
+                className={FIELD}
+              />
             </Field>
 
             <Field label="Auteur principal" wide>

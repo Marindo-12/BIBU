@@ -62,8 +62,28 @@ public class ImportOuvrageService {
             String domaine,
             String classification,
             List<ImportAuteur> auteurs,
-            List<ImportExemplaire> exemplaires
-    ) {}
+            List<ImportExemplaire> exemplaires,
+            @JsonAlias("duree_emprunt_jours") Short dureeEmpruntJours,
+            @JsonAlias({"couvertureUrl", "couverture_url"}) String couvertureUrl
+    ) {
+        public ImportOuvrage(
+                String isbn,
+                String titre,
+                String sousTitre,
+                String edition,
+                Integer anneePublication,
+                String langue,
+                String editeur,
+                String resume,
+                String domaine,
+                String classification,
+                List<ImportAuteur> auteurs,
+                List<ImportExemplaire> exemplaires
+        ) {
+            this(isbn, titre, sousTitre, edition, anneePublication, langue, editeur, resume,
+                    domaine, classification, auteurs, exemplaires, null, null);
+        }
+    }
 
     public record ImportAuteur(
             @JsonAlias("nom_auteur") String nomAuteur,
@@ -140,6 +160,8 @@ public class ImportOuvrageService {
             ouvrage.setResume(texteOptionnel(donnees.resume()));
             ouvrage.setDomaine(texteOptionnel(donnees.domaine()));
             ouvrage.setClassification(texteOptionnel(donnees.classification()));
+            ouvrage.setDureeEmpruntJours(donnees.dureeEmpruntJours());
+            ouvrage.setCouvertureUrl(texteOptionnel(donnees.couvertureUrl()));
             Ouvrage ouvrageEnregistre = ouvrageRepository.save(ouvrage);
 
             Set<Integer> auteursLies = new HashSet<>();
@@ -222,6 +244,10 @@ public class ImportOuvrageService {
                     && (ouvrage.anneePublication() < 1 || ouvrage.anneePublication() > Short.MAX_VALUE)) {
                 erreurs.add(chemin + ".anneePublication : la valeur doit être comprise entre 1 et "
                         + Short.MAX_VALUE + ".");
+            }
+            if (ouvrage.dureeEmpruntJours() != null
+                    && (ouvrage.dureeEmpruntJours() < 1 || ouvrage.dureeEmpruntJours() > 30)) {
+                erreurs.add(chemin + ".dureeEmpruntJours : la valeur doit être comprise entre 1 et 30.");
             }
 
             if (ouvrage.isbn() != null && !ouvrage.isbn().isBlank()) {

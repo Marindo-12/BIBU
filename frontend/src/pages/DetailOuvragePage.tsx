@@ -47,6 +47,7 @@ export function DetailOuvragePage({
   const [editTitre, setEditTitre] = useState('')
   const [editSousTitre, setEditSousTitre] = useState('')
   const [editResume, setEditResume] = useState('')
+  const [editDureeEmpruntJours, setEditDureeEmpruntJours] = useState(14)
   const [editCoverFile, setEditCoverFile] = useState<File | null>(null)
 
   const load = useCallback(() => {
@@ -62,6 +63,7 @@ export function DetailOuvragePage({
           setEditTitre(o.titre)
           setEditSousTitre(o.sousTitre)
           setEditResume(o.resume)
+          setEditDureeEmpruntJours(o.dureeEmpruntJours ?? 14)
           if (startInEdit && !startEditHandled.current) {
             setEditModalOpen(true)
             startEditHandled.current = true
@@ -99,6 +101,7 @@ export function DetailOuvragePage({
         sousTitre: editSousTitre,
         resume: editResume,
         couvertureUrl,
+        dureeEmpruntJours: editDureeEmpruntJours,
       })
       setEditCoverFile(null)
       setEditModalOpen(false)
@@ -388,6 +391,18 @@ export function DetailOuvragePage({
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md">Résumé</span>
                 <textarea rows={3} value={editResume} onChange={(e) => setEditResume(e.target.value)} className="p-gutter-md rounded-DEFAULT border border-outline-strong" />
+              </label>
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md">Durée d’emprunt (1 à 30 jours)</span>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={30}
+                  value={editDureeEmpruntJours}
+                  onChange={(e) => setEditDureeEmpruntJours(Math.max(1, Math.min(30, Number(e.target.value))))}
+                  className="h-11 px-gutter-md rounded-DEFAULT border border-outline-strong"
+                />
               </label>
               <div className="flex justify-end gap-gutter-sm pt-gutter-sm border-t border-outline">
                 <button type="button" onClick={() => setEditModalOpen(false)} className="px-gutter-md h-10 rounded-md border border-outline-strong font-label text-label-lg">

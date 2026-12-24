@@ -61,6 +61,7 @@ export interface Ouvrage {
   domaine: string
   classification: string
   couvertureUrl: string | null
+  dureeEmpruntJours: number | null
   total: number
   disponibles: number
   tauxDisponibilite: number
@@ -170,6 +171,8 @@ export interface EmpruntRecord {
   joursRetard: number
   nombreRenouvellements: number
   maxRenouvellements: number
+  dureeEmpruntJours: number | null
+  joursAvantRetour: number
 }
 
 export interface ReservationRecord {

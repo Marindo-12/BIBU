@@ -12,9 +12,12 @@ import com.example.demo.service.ImportOuvrageService;
 import com.example.demo.service.ImportOuvrageService.ImportOuvragesRequest;
 import com.example.demo.service.ImportOuvrageService.RapportImportation;
 import com.example.demo.service.RegleMetierException;
+import com.example.demo.service.ExternalBookSearchService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -34,6 +37,7 @@ public class CatalogueController {
     private final AuteurRepository auteurRepository;
     private final EcrireRepository ecrireRepository;
     private final ImportOuvrageService importOuvrageService;
+    private final ExternalBookSearchService externalBookSearchService;
 
     public record AuteurLink(Integer idAuteur, String nomComplet, int ordre, String role) {}
 
@@ -50,6 +54,7 @@ public class CatalogueController {
             String domaine,
             String classification,
             String couvertureUrl,
+            Short dureeEmpruntJours,
             int total,
             int disponibles,
             double tauxDisponibilite,
@@ -72,6 +77,7 @@ public class CatalogueController {
             String domaine,
             String classification,
             String couvertureUrl,
+            Short dureeEmpruntJours,
             int total,
             int disponibles,
             double tauxDisponibilite,
@@ -94,7 +100,8 @@ public class CatalogueController {
             @Size(max = 100) String domaine,
             @Size(max = 30) String classification,
             Integer idAuteur,
-            String couvertureUrl
+            String couvertureUrl,
+            @Min(1) @Max(30) Short dureeEmpruntJours
     ) {}
 
     public record UpdateOuvrageRequest(
@@ -108,8 +115,24 @@ public class CatalogueController {
             String resume,
             String domaine,
             String classification,
-            String couvertureUrl
+            String couvertureUrl,
+            @Min(1) @Max(30) Short dureeEmpruntJours
     ) {}
+
+    @GetMapping("/import-externe")
+    public List<ExternalBookSearchService.ExternalBook> rechercherImportExterne(
+            @RequestParam String query,
+            @RequestParam(defaultValue = "10") int limit
+    ) {
+        try {
+            return externalBookSearchService.search(query, limit);
+        } catch (Exception exception) {
+            throw new RegleMetierException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Impossible d’interroger Open Library : " + exception.getMessage()
+            );
+        }
+    }
 
     @PostMapping("/import")
     @ResponseStatus(HttpStatus.CREATED)
@@ -130,7 +153,7 @@ public class CatalogueController {
         return jdbc.sql("""
                 SELECT o.id_ouvrage, o.isbn, o.titre, o.sous_titre, o.edition,
                        o.annee_publication, o.langue, o.editeur, o.resume, o.domaine,
-                       o.classification, o.couverture_url,
+                       o.classification, o.couverture_url, o.duree_emprunt_jours,
                        COUNT(e.id_exemplaire) AS total,
                        COALESCE(SUM(e.statut_exemplaire = 'DISPONIBLE' AND e.etat <> 'DETERIORE'), 0) AS disponibles,
                        GROUP_CONCAT(CASE
@@ -143,7 +166,7 @@ public class CatalogueController {
                 LEFT JOIN exemplaire e ON e.id_ouvrage = o.id_ouvrage
                 GROUP BY o.id_ouvrage, o.isbn, o.titre, o.sous_titre, o.edition,
                          o.annee_publication, o.langue, o.editeur, o.resume, o.domaine,
-                         o.classification, o.couverture_url
+                         o.classification, o.couverture_url, o.duree_emprunt_jours
                 ORDER BY o.titre
                 """)
                 .query((rs, i) -> {
@@ -164,6 +187,7 @@ public class CatalogueController {
                             rs.getString("domaine"),
                             rs.getString("classification"),
                             rs.getString("couverture_url"),
+                            rs.getObject("duree_emprunt_jours", Short.class),
                             total,
                             disponibles,
                             total == 0 ? 0 : (double) disponibles / total * 100,
@@ -211,7 +235,7 @@ public class CatalogueController {
         return new OuvrageDetailDTO(
                 ouvrage.id(), ouvrage.isbn(), ouvrage.titre(), ouvrage.sousTitre(), ouvrage.edition(),
                 ouvrage.anneePublication(), ouvrage.langue(), ouvrage.editeur(), ouvrage.resume(),
-                ouvrage.domaine(), ouvrage.classification(), ouvrage.couvertureUrl(), ouvrage.total(),
+                ouvrage.domaine(), ouvrage.classification(), ouvrage.couvertureUrl(), ouvrage.dureeEmpruntJours(), ouvrage.total(),
                 ouvrage.disponibles(), ouvrage.tauxDisponibilite(), ouvrage.codesDisponibles(),
                 ouvrage.auteurs(), ouvrage.auteursLabel(), ouvrage.nbReservationsActives(), exemplaires
         );
@@ -226,6 +250,7 @@ public class CatalogueController {
                 request.anneePublication(), request.langue(), request.editeur(), request.resume(),
                 request.domaine(), request.classification());
         ouvrage.setCouvertureUrl(request.couvertureUrl());
+        ouvrage.setDureeEmpruntJours(request.dureeEmpruntJours());
         Ouvrage saved = ouvrageRepository.save(ouvrage);
         if (request.idAuteur() != null) {
             Auteur auteur = auteurRepository.findById(request.idAuteur())
@@ -250,6 +275,7 @@ public class CatalogueController {
                 request.anneePublication(), request.langue(), request.editeur(), request.resume(),
                 request.domaine(), request.classification());
         if (request.couvertureUrl() != null) ouvrage.setCouvertureUrl(request.couvertureUrl());
+        ouvrage.setDureeEmpruntJours(request.dureeEmpruntJours());
         ouvrageRepository.save(ouvrage);
         return lister().stream().filter(item -> item.id().equals(id)).findFirst().orElseThrow();
     }

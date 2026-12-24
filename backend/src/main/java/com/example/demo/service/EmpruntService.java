@@ -59,7 +59,14 @@ public class EmpruntService {
         emprunt.setAdherent(adherent);
         emprunt.setExemplaire(exemplaire);
         emprunt.setDateEmprunt(maintenant);
-        emprunt.setDateRetourPrevue(maintenant.plusDays(categorie.getDureeEmpruntJours()));
+        Short dureeOuvrage = exemplaire.getOuvrage().getDureeEmpruntJours();
+        int dureeJours = dureeOuvrage != null
+                ? dureeOuvrage
+                : categorie.getDureeEmpruntJours();
+        if (dureeJours < 1 || dureeJours > 30) {
+            throw refus("La durée d'emprunt de cet ouvrage doit être comprise entre 1 et 30 jours");
+        }
+        emprunt.setDateRetourPrevue(maintenant.plusDays(dureeJours));
         exemplaire.setStatutExemplaire(StatutExemplaire.EMPRUNTE);
         return EmpruntResultat.de(emprunts.save(emprunt));
     }
@@ -126,10 +133,31 @@ public class EmpruntService {
             throw refus("Une réservation est en attente sur cet exemplaire");
         }
 
-        // Prolonger de la durée d'emprunt de la catégorie
-        emprunt.setDateRetourPrevue(emprunt.getDateRetourPrevue().plusDays(categorie.getDureeEmpruntJours()));
+        Short dureeOuvrage = emprunt.getExemplaire().getOuvrage().getDureeEmpruntJours();
+        int dureeJours = dureeOuvrage != null
+                ? dureeOuvrage
+                : categorie.getDureeEmpruntJours();
+        emprunt.setDateRetourPrevue(emprunt.getDateRetourPrevue().plusDays(dureeJours));
         emprunt.setNombreRenouvellements((byte) (emprunt.getNombreRenouvellements() + 1));
 
+        return EmpruntResultat.de(emprunts.save(emprunt));
+    }
+
+    public EmpruntResultat marquerPerdu(Integer idEmprunt, String observation) {
+        Emprunt emprunt = emprunts.findForUpdate(idEmprunt)
+                .orElseThrow(() -> introuvable("Emprunt introuvable"));
+        if (emprunt.getStatutEmprunt() != StatutEmprunt.EN_COURS) {
+            throw refus("Cet emprunt n'est pas en cours");
+        }
+        if (observation == null || observation.isBlank()) {
+            throw refus("Une observation est obligatoire pour déclarer l'ouvrage perdu");
+        }
+
+        emprunt.setStatutEmprunt(StatutEmprunt.PERDU);
+        emprunt.setObservation(observation.trim());
+        Exemplaire exemplaire = exemplaires.findForUpdate(emprunt.getExemplaire().getId())
+                .orElseThrow(() -> introuvable("Exemplaire introuvable"));
+        exemplaire.setStatutExemplaire(StatutExemplaire.PERDU);
         return EmpruntResultat.de(emprunts.save(emprunt));
     }
 

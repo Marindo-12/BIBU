@@ -37,7 +37,9 @@ public class EmpruntController {
             Boolean estEnRetard,
             Integer joursRetard,
             Integer nombreRenouvellements,
-            Integer maxRenouvellements
+            Integer maxRenouvellements,
+            Short dureeEmpruntJours,
+            Integer joursAvantRetour
     ) {}
 
     private final EmpruntService service;
@@ -53,10 +55,12 @@ public class EmpruntController {
                 SELECT e.id_emprunt, e.id_adherent, a.nom, a.prenom, a.numero_inscription,
                        e.id_exemplaire, ex.code_barres, ex.id_ouvrage, o.titre,
                        e.date_emprunt, e.date_retour_prevue, e.date_retour_effective,
-                       e.statut_emprunt, e.nombre_renouvellements,
+                       e.statut_emprunt, e.nombre_renouvellements, o.duree_emprunt_jours,
                        CASE WHEN e.date_retour_prevue < NOW() AND e.statut_emprunt = 'EN_COURS' THEN 1 ELSE 0 END AS est_en_retard,
                        CASE WHEN e.date_retour_prevue < NOW() AND e.statut_emprunt = 'EN_COURS'
-                            THEN DATEDIFF(NOW(), e.date_retour_prevue) ELSE 0 END AS jours_retard
+                            THEN DATEDIFF(NOW(), e.date_retour_prevue) ELSE 0 END AS jours_retard,
+                       CASE WHEN e.statut_emprunt = 'EN_COURS'
+                            THEN GREATEST(DATEDIFF(e.date_retour_prevue, NOW()), 0) ELSE 0 END AS jours_avant_retour
                 FROM emprunter e
                 JOIN adherent a ON a.id_adherent = e.id_adherent
                 JOIN exemplaire ex ON ex.id_exemplaire = e.id_exemplaire
@@ -93,7 +97,9 @@ public class EmpruntController {
                         rs.getBoolean("est_en_retard"),
                         rs.getInt("jours_retard"),
                         rs.getInt("nombre_renouvellements"),
-                        2
+                        2,
+                        rs.getObject("duree_emprunt_jours", Short.class),
+                        rs.getInt("jours_avant_retour")
                 ))
                 .list();
     }
@@ -132,5 +138,13 @@ public class EmpruntController {
     @PostMapping("/{id}/retour")
     public EmpruntResultat retourner(@PathVariable Integer id) {
         return service.retourner(id);
+    }
+
+    public record DemandePerte(@NotBlank String observation) {}
+
+    @PostMapping("/{id}/perdu")
+    public EmpruntResultat marquerPerdu(@PathVariable Integer id,
+                                        @Valid @RequestBody DemandePerte demande) {
+        return service.marquerPerdu(id, demande.observation());
     }
 }

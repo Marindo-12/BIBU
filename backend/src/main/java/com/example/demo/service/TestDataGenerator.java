@@ -447,10 +447,30 @@ public class TestDataGenerator {
                 ouvrage.setDomaine(domaine);
                 ouvrage.setClassification(generateClassification(domaine));
                 ouvrage.setCouvertureUrl(null); // Pas de couverture pour les tests
+                ouvrage.setDureeEmpruntJours((short) (i % 4 == 0 ? 2 : i % 4 == 1 ? 7 : i % 4 == 2 ? 15 : 30));
 
                 ouvrages.add(ouvrage);
                 existingIsbns.add(isbn);
             }
+        }
+
+        while (ouvrages.size() < 60) {
+            String domaine = DOMAINES[(ouvrages.size() - existing.size()) % DOMAINES.length];
+            String isbn = generateIsbn(isbnCounter++);
+            if (existingIsbns.contains(isbn)) continue;
+            Ouvrage ouvrage = new Ouvrage();
+            ouvrage.setIsbn(isbn);
+            ouvrage.setTitre("Ouvrage de démonstration " + (ouvrages.size() + 1));
+            ouvrage.setEdition("1");
+            ouvrage.setAnneePublication((short) (2000 + random.nextInt(26)));
+            ouvrage.setLangue("Français");
+            ouvrage.setEditeur("Éditions BIBU");
+            ouvrage.setResume("Ouvrage de test pour vérifier le catalogue, les réservations et les emprunts.");
+            ouvrage.setDomaine(domaine);
+            ouvrage.setClassification("TEST-" + String.format("%02d", ouvrages.size() + 1));
+            ouvrage.setDureeEmpruntJours((short) (new short[]{2, 7, 15, 30}[ouvrages.size() % 4]));
+            ouvrages.add(ouvrage);
+            existingIsbns.add(isbn);
         }
 
         // Sauvegarder d'abord les ouvrages pour avoir les IDs
@@ -656,7 +676,9 @@ public class TestDataGenerator {
             // Date d'emprunt : entre 30 jours avant et aujourd'hui
             LocalDateTime dateEmprunt = LocalDateTime.now().minusDays(random.nextInt(30));
             // Retour prévu : selon la durée de la catégorie
-            LocalDateTime dateRetourPrevue = dateEmprunt.plusDays(adherent.getCategorie().getDureeEmpruntJours());
+            Short dureeOuvrage = exemplaire.getOuvrage().getDureeEmpruntJours();
+            int duree = dureeOuvrage != null ? dureeOuvrage : adherent.getCategorie().getDureeEmpruntJours();
+            LocalDateTime dateRetourPrevue = dateEmprunt.plusDays(duree);
 
             Emprunt emprunt = new Emprunt();
             emprunt.setAdherent(adherent);
@@ -680,7 +702,9 @@ public class TestDataGenerator {
             Exemplaire exemplaire = allExemplaires.get(random.nextInt(allExemplaires.size()));
 
             LocalDateTime dateEmprunt = LocalDateTime.now().minusDays(30 + random.nextInt(180));
-            LocalDateTime dateRetourPrevue = dateEmprunt.plusDays(adherent.getCategorie().getDureeEmpruntJours());
+            Short dureeOuvrage = exemplaire.getOuvrage().getDureeEmpruntJours();
+            int duree = dureeOuvrage != null ? dureeOuvrage : adherent.getCategorie().getDureeEmpruntJours();
+            LocalDateTime dateRetourPrevue = dateEmprunt.plusDays(duree);
             // Retour effectif : avant ou après la date prévue
             boolean enRetard = random.nextDouble() < 0.3;
             LocalDateTime dateRetourEffective = enRetard

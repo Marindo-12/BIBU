@@ -110,6 +110,17 @@
     box-sizing: border-box;
   }
 
+  .dark input,
+  .dark textarea,
+  .dark select {
+    color: #f8fafc;
+  }
+
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: #aeb8c6;
+  }
+
   html {
     font-size: 16px;
     -webkit-font-smoothing: antialiased;

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, Download, FileJson2, LoaderCircle, Upload, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Download, FileJson2, Globe2, LoaderCircle, Search, Upload, X } from 'lucide-react'
 import { apiGet, apiPost, ApiError } from '../api'
 import { ModalShell } from './ModalShell'
-import type { Exemplaire, Ouvrage } from '../types'
+import type { Exemplaire, Ouvrage, SessionUser } from '../types'
 import { validateOuvragesImport } from '../utils/ouvrageImport'
 
 interface ImportOuvragesModalProps {
   existingOuvrages: Ouvrage[]
   onClose: () => void
   onImported: () => void
+  role: SessionUser['role']
 }
 
 interface ImportReport {
@@ -18,6 +19,17 @@ interface ImportReport {
   exemplairesCrees: number
   elementsIgnores: number
   erreurs: string[]
+}
+
+interface ExternalBook {
+  isbn: string
+  title: string
+  publicationYear: number | null
+  language: string
+  publisher: string
+  authors: string
+  subject: string
+  coverUrl: string | null
 }
 
 const SAMPLE_JSON = {
@@ -62,6 +74,7 @@ export function ImportOuvragesModal({
   existingOuvrages,
   onClose,
   onImported,
+  role,
 }: ImportOuvragesModalProps) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [fileName, setFileName] = useState('')
@@ -73,6 +86,10 @@ export function ImportOuvragesModal({
   const [importing, setImporting] = useState(false)
   const [importErrors, setImportErrors] = useState<string[]>([])
   const [report, setReport] = useState<ImportReport | null>(null)
+  const [source, setSource] = useState<'fichier' | 'externe'>('fichier')
+  const [externalQuery, setExternalQuery] = useState('')
+  const [externalBooks, setExternalBooks] = useState<ExternalBook[]>([])
+  const [externalLoading, setExternalLoading] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -119,6 +136,64 @@ export function ImportOuvragesModal({
     anchor.download = 'exemple-import-ouvrages.json'
     anchor.click()
     URL.revokeObjectURL(url)
+  }
+
+  async function searchExternal() {
+    if (!externalQuery.trim()) return
+    setExternalLoading(true)
+    setImportErrors([])
+    setReport(null)
+    try {
+      const books = await apiGet<ExternalBook[]>(
+        `/api/ouvrages/import-externe?query=${encodeURIComponent(externalQuery.trim())}&limit=12`,
+      )
+      setExternalBooks(books ?? [])
+    } catch (error) {
+      setImportErrors([error instanceof Error ? error.message : 'Recherche externe impossible.'])
+      setExternalBooks([])
+    } finally {
+      setExternalLoading(false)
+    }
+  }
+
+  async function importExternalBooks() {
+    if (externalBooks.length === 0) return
+    setImporting(true)
+    setImportErrors([])
+    try {
+      const imported = await apiPost<ImportReport>('/api/ouvrages/import', {
+        ouvrages: externalBooks.map((book, index) => ({
+          isbn: book.isbn,
+          titre: book.title,
+          edition: null,
+          anneePublication: book.publicationYear,
+          langue: book.language || 'Français',
+          editeur: book.publisher,
+          resume: book.subject ? `Sujet principal : ${book.subject}.` : null,
+          domaine: book.subject || null,
+          classification: null,
+          couvertureUrl: book.coverUrl,
+          dureeEmpruntJours: 14,
+          auteurs: book.authors
+            ? [{ nomAuteur: book.authors, prenomAuteur: '', roleAuteur: 'AUTEUR' }]
+            : [],
+          exemplaires: [{
+            codeBarres: `EX-OL-${Date.now()}-${String(index + 1).padStart(2, '0')}`,
+            etat: 'NEUF',
+            rayon: 'RAY-EXTERNE',
+            dateAcquisition: new Date().toISOString().slice(0, 10),
+            prixAcquisition: null,
+            statutExemplaire: 'DISPONIBLE',
+          }],
+        })),
+      })
+      setReport(imported)
+      onImported()
+    } catch (error) {
+      setImportErrors([error instanceof Error ? error.message : 'Échec de l’importation externe.'])
+    } finally {
+      setImporting(false)
+    }
   }
 
   async function importOuvrages() {
@@ -180,7 +255,76 @@ export function ImportOuvragesModal({
         </header>
 
         <div className="space-y-gutter-md overflow-y-auto p-gutter-lg">
-          {!report && (
+          {!report && role === 'ADMIN' && (
+            <div className="flex gap-gutter-xs rounded-DEFAULT bg-surface-container-low p-gutter-xs">
+              <button
+                type="button"
+                onClick={() => setSource('fichier')}
+                className={`h-9 flex-1 rounded-DEFAULT px-gutter-sm font-label text-label-md ${source === 'fichier' ? 'bg-surface text-primary shadow-sm' : 'text-on-neutral-soft'}`}
+              >
+                <FileJson2 className="mr-2 inline h-4 w-4" aria-hidden="true" />
+                Fichier JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => setSource('externe')}
+                className={`h-9 flex-1 rounded-DEFAULT px-gutter-sm font-label text-label-md ${source === 'externe' ? 'bg-surface text-primary shadow-sm' : 'text-on-neutral-soft'}`}
+              >
+                <Globe2 className="mr-2 inline h-4 w-4" aria-hidden="true" />
+                Open Library
+              </button>
+            </div>
+          )}
+
+          {!report && source === 'externe' && role === 'ADMIN' && (
+            <section className="space-y-gutter-md">
+              <div className="flex flex-col gap-gutter-sm sm:flex-row">
+                <div className="relative flex-1">
+                  <Search className="absolute left-gutter-sm top-1/2 h-4 w-4 -translate-y-1/2 text-on-neutral-soft" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={externalQuery}
+                    onChange={(event) => setExternalQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        void searchExternal()
+                      }
+                    }}
+                    placeholder="Titre, auteur ou ISBN"
+                    className="h-11 w-full rounded-DEFAULT border border-outline-strong bg-surface pl-9 pr-gutter-sm text-on-surface"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void searchExternal()}
+                  disabled={!externalQuery.trim() || externalLoading}
+                  className="h-11 rounded-DEFAULT bg-accent px-gutter-md font-label text-label-md text-on-accent disabled:opacity-50"
+                >
+                  {externalLoading ? 'Recherche…' : 'Rechercher'}
+                </button>
+              </div>
+
+              {externalBooks.length > 0 && (
+                <ul className="divide-y divide-outline rounded-DEFAULT border border-outline">
+                  {externalBooks.map((book) => (
+                    <li key={`${book.isbn}-${book.title}`} className="flex items-center gap-gutter-md px-gutter-sm py-gutter-sm">
+                      {book.coverUrl
+                        ? <img src={book.coverUrl} alt="" className="h-16 w-12 rounded object-cover" />
+                        : <div className="h-16 w-12 rounded bg-surface-container-high" />}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-label text-label-md text-on-surface">{book.title}</p>
+                        <p className="text-label-sm text-on-neutral-soft">{book.authors || 'Auteur inconnu'} · {book.publicationYear || 'Année inconnue'}</p>
+                        <p className="truncate text-label-sm text-on-neutral-soft">ISBN {book.isbn}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {!report && source === 'fichier' && (
             <>
               <button
                 type="button"
@@ -353,11 +497,16 @@ export function ImportOuvragesModal({
           {!report && (
             <button
               type="button"
-              onClick={() => void importOuvrages()}
+              onClick={() => void (source === 'externe'
+                ? importExternalBooks()
+                : importOuvrages())}
               disabled={
-                importing || codesBarres === null || Boolean(lookupError)
-                || !validation || validation.erreurs.length > 0
-                || validation.ouvrages.length === 0
+                importing
+                || (source === 'fichier'
+                  ? codesBarres === null || Boolean(lookupError)
+                    || !validation || validation.erreurs.length > 0
+                    || validation.ouvrages.length === 0
+                  : externalBooks.length === 0)
               }
               className="inline-flex h-10 items-center gap-gutter-xs rounded-md bg-accent px-gutter-md font-label text-label-md text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >

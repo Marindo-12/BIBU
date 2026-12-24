@@ -40,4 +40,8 @@ public class Emprunt {
 
     private String observation;
 
+    private LocalDateTime rappelEcheanceEnvoyeLe;
+
+    private LocalDateTime rappelRetardEnvoyeLe;
+
 }

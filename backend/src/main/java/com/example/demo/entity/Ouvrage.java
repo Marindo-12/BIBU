@@ -37,5 +37,8 @@ public class Ouvrage {
 
     @Column(name = "couverture_url", length = 500)
     private String couvertureUrl;
+    
+    @Column(name = "duree_emprunt_jours")
+    private Short dureeEmpruntJours;
 
 }
