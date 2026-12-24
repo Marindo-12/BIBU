@@ -44,11 +44,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             Claims claims = jwtUtil.parse(authHeader.substring(7));
             UserDetails user = userDetailsService.loadUserByUsername(claims.getSubject());
-            if (user instanceof com.example.demo.entity.Utilisateur utilisateur) {
-                utilisateur.setPrivileges(new java.util.HashSet<>(
-                        userDetailsService.loadPrivileges(utilisateur.getId())
-                ));
-            }
             if (!user.isEnabled()) {
                 SecurityContextHolder.clearContext();
                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Compte désactivé");

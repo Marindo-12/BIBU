@@ -1,6 +1,6 @@
 # Configuration du backend
 
-Le backend charge les variables du fichier `.env` situé à la racine du dépôt lorsqu'il est lancé depuis `backend`.
+Le backend charge le fichier `.env` situé à la racine du dépôt lorsqu'il est lancé depuis le dossier `backend`. Depuis un autre dossier ou en déploiement, fournissez les variables d'environnement au processus.
 
 Variables requises :
 

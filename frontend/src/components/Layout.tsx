@@ -164,7 +164,6 @@ export function Layout({
 
   const isStaff = user.role !== 'ADHERENT'
   const isAdmin = user.role === 'ADMIN'
-  const hasPrivilege = (privilege: SessionUser['privileges'][number]) => user.privileges.includes(privilege)
   const notificationCount = isStaff
     ? (notificationPrefs.alertesRetards ? overdueCount : 0) + (notificationPrefs.alertesReservations ? reservationsCount : 0)
     : (notificationPrefs.alertesRetards ? memberAlerts.retards : 0) + (notificationPrefs.alertesReservations ? memberAlerts.reservations : 0)
@@ -249,14 +248,14 @@ export function Layout({
       </div>
 
       <nav aria-label="Navigation" className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden py-5 flex flex-col gap-5 ${compact ? 'px-2' : 'px-3'}`}>
-        {isStaff && hasPrivilege('VOIR_TABLEAU') && (
+        {isStaff && (
           <div>
             {sectionTitle(t.overview, compact)}
             {navItem('tableau-de-bord', t.dashboard, LayoutDashboard, undefined, undefined, compact)}
           </div>
         )}
 
-        {(!isStaff || hasPrivilege('GERER_CATALOGUE')) && (
+        {(
           <div>
             {sectionTitle(t.documents, compact)}
             <div className="flex flex-col gap-1">
@@ -267,7 +266,7 @@ export function Layout({
           </div>
         )}
 
-        {isStaff && hasPrivilege('GERER_CIRCULATION') && (
+        {isStaff && (
           <div>
             {sectionTitle(t.circulation, compact)}
             <div className="flex flex-col gap-1">
@@ -277,20 +276,19 @@ export function Layout({
           </div>
         )}
 
-        {isStaff && hasPrivilege('GERER_ADHERENTS') && (
+        {isStaff && (
           <div>
             {sectionTitle(t.people, compact)}
             {navItem('adherents', t.members, Users, undefined, undefined, compact)}
           </div>
         )}
 
-        {isStaff && (hasPrivilege('VOIR_STATISTIQUES') || hasPrivilege('GERER_CONFIGURATION') || hasPrivilege('GERER_COMPTES')) && (
+        {isStaff && (
           <div>
             {sectionTitle(isAdmin ? t.pilotAdmin : t.pilot, compact)}
             <div className="flex flex-col gap-1">
-              {hasPrivilege('VOIR_STATISTIQUES') && navItem('statistiques', t.stats, ChartNoAxesCombined, undefined, undefined, compact)}
-              {(hasPrivilege('GERER_CONFIGURATION') || (isAdmin && hasPrivilege('GERER_COMPTES'))) &&
-                navItem('administration', t.administration, Settings2, undefined, undefined, compact)}
+              {navItem('statistiques', t.stats, ChartNoAxesCombined, undefined, undefined, compact)}
+              {isAdmin && navItem('administration', t.administration, Settings2, undefined, undefined, compact)}
             </div>
           </div>
         )}

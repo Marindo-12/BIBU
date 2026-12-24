@@ -925,8 +925,6 @@ public class TestDataGenerator {
             utilisateurRepository.save(biblio);
         }
 
-        // Les privilèges sont gérés via la table utilisateur_privilege
-        // Ils seront attribués par défaut selon le rôle (voir AdminController.privilegesParDefaut)
     }
 
     // ========== MÉTHODES UTILITAIRES ==========

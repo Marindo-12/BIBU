@@ -5,30 +5,11 @@ import type {
   Parametre,
   CategorieProfil,
   ComptePersonnel,
-  PrivilegeCode,
 } from '../types'
 
 // ============================================================
 // CONSTANTS
 // ============================================================
-
-const PRIVILEGES: Array<{ code: PrivilegeCode; label: string; description: string }> = [
-  { code: 'VOIR_TABLEAU', label: 'Tableau de bord', description: 'Accéder à la vue générale.' },
-  { code: 'GERER_CATALOGUE', label: 'Gestion du catalogue', description: 'Ouvrages, exemplaires et auteurs.' },
-  { code: 'GERER_CIRCULATION', label: 'Circulation', description: 'Emprunts et réservations.' },
-  { code: 'GERER_ADHERENTS', label: 'Adhérents', description: 'Gestion des membres de la bibliothèque.' },
-  { code: 'VOIR_STATISTIQUES', label: 'Statistiques', description: 'Consulter les indicateurs et rapports.' },
-  { code: 'GERER_CONFIGURATION', label: 'Configuration', description: 'Paramètres et catégories.' },
-  { code: 'GERER_COMPTES', label: 'Comptes et privilèges', description: 'Gestion du personnel et des accès.' },
-]
-
-const PRIVILEGES_BIBLIOTHECAIRE: PrivilegeCode[] = [
-  'VOIR_TABLEAU',
-  'GERER_CATALOGUE',
-  'GERER_CIRCULATION',
-  'GERER_ADHERENTS',
-  'VOIR_STATISTIQUES',
-]
 
 type Tab = 'parametres' | 'categories' | 'comptes'
 
@@ -39,7 +20,6 @@ const EMPTY_ACCOUNT = {
   prenom: '',
   email: '',
   role: 'BIBLIOTHECAIRE' as ComptePersonnel['role'],
-  privileges: [...PRIVILEGES_BIBLIOTHECAIRE],
 }
 
 const EMPTY_CATEGORY = {
@@ -223,31 +203,10 @@ function StatCard({
 // MAIN PAGE
 // ============================================================
 
-export function AdministrationPage({
-  privileges,
-}: {
-  privileges: PrivilegeCode[]
-}) {
-  // ----------------------------------------------------------
-  // PERMISSIONS
-  // ----------------------------------------------------------
-
-  const peutConfigurer = privileges.includes('GERER_CONFIGURATION')
-  const peutGererComptes = privileges.includes('GERER_COMPTES')
-
-  const availableTabs = useMemo(() => {
-    const tabs: Tab[] = []
-
-    if (peutConfigurer) {
-      tabs.push('parametres', 'categories')
-    }
-
-    if (peutGererComptes) {
-      tabs.push('comptes')
-    }
-
-    return tabs
-  }, [peutConfigurer, peutGererComptes])
+export function AdministrationPage() {
+  const peutConfigurer = true
+  const peutGererComptes = true
+  const availableTabs = useMemo<Tab[]>(() => ['parametres', 'categories', 'comptes'], [])
 
   // ----------------------------------------------------------
   // STATES
@@ -403,58 +362,6 @@ export function AdministrationPage({
     }
   }
 
-  const updateNewPrivilege = (
-    privilege: PrivilegeCode,
-    enabled: boolean
-  ) => {
-    setNewAccount(current => ({
-      ...current,
-      privileges: enabled
-        ? [...new Set([...current.privileges, privilege])]
-        : current.privileges.filter(item => item !== privilege),
-    }))
-  }
-
-  const updateAccountPrivilege = (
-    accountId: number,
-    privilege: PrivilegeCode,
-    enabled: boolean
-  ) => {
-    setComptes(current =>
-      current.map(account =>
-        account.id !== accountId
-          ? account
-          : {
-              ...account,
-              privileges: enabled
-                ? [...new Set([...account.privileges, privilege])]
-                : account.privileges.filter(item => item !== privilege),
-            }
-      )
-    )
-  }
-
-  const saveAccountPrivileges = async (account: ComptePersonnel) => {
-    const key = `privileges-${account.id}`
-    startAction(key)
-
-    try {
-      await apiPut(
-        `/api/admin/utilisateurs/${account.id}/privileges`,
-        { privileges: account.privileges }
-      )
-
-      await loadComptes()
-      window.dispatchEvent(new Event('bibu:profile-updated'))
-
-      setSuccess(`Les privilèges de ${account.prenom} ${account.nom} ont été mis à jour.`)
-    } catch (err) {
-      setError((err as Error).message || 'Impossible de sauvegarder les privilèges.')
-    } finally {
-      finishAction()
-    }
-  }
-
   const toggleAccountActive = async (account: ComptePersonnel) => {
     const key = `account-${account.id}`
     startAction(key)
@@ -586,7 +493,7 @@ export function AdministrationPage({
     },
     comptes: {
       label: 'Comptes et rôles',
-      description: 'Gestion du personnel et des autorisations.',
+      description: 'Gestion du personnel et des rôles.',
       count: comptes.length,
     },
   }
@@ -1121,7 +1028,7 @@ export function AdministrationPage({
               <SectionHeading
                 eyebrow="Gestion des accès"
                 title="Comptes et rôles"
-                description="Créez les comptes du personnel et contrôlez précisément leurs autorisations."
+                description="Créez les comptes du personnel et attribuez leur rôle."
               />
 
               {/* CREATE ACCOUNT */}
@@ -1260,7 +1167,7 @@ export function AdministrationPage({
                         03
                       </span>
                       <h4 className="text-sm font-semibold text-on-surface">
-                        Rôle et autorisations
+                        Rôle du compte
                       </h4>
                     </div>
 
@@ -1268,20 +1175,14 @@ export function AdministrationPage({
                       <Field
                         label="Rôle du personnel"
                         required
-                        hint="Le rôle détermine les privilèges proposés par défaut."
+                        hint="Le rôle détermine les fonctionnalités accessibles."
                       >
                         <select
                           value={newAccount.role}
                           onChange={e => {
                             const role = e.target.value as ComptePersonnel['role']
 
-                            setNewAccount({
-                              ...newAccount,
-                              role,
-                              privileges: role === 'ADMIN'
-                                ? PRIVILEGES.map(item => item.code)
-                                : [...PRIVILEGES_BIBLIOTHECAIRE],
-                            })
+                            setNewAccount({ ...newAccount, role })
                           }}
                           className={INPUT}
                         >
@@ -1291,61 +1192,6 @@ export function AdministrationPage({
                       </Field>
                     </div>
 
-                    <div className="rounded-xl border border-outline bg-surface-container-low/30 p-4">
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-semibold text-primary">
-                            Privilèges attribués
-                          </p>
-                          <p className="mt-1 text-xs text-on-neutral-soft">
-                            Sélectionnez les espaces accessibles à ce compte.
-                          </p>
-                        </div>
-
-                        <span className="rounded-md bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">
-                          {newAccount.privileges.length} / {PRIVILEGES.length}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {PRIVILEGES.map(privilege => {
-                          const checked = newAccount.privileges.includes(privilege.code)
-                          const disabled =
-                            newAccount.role !== 'ADMIN' &&
-                            privilege.code === 'GERER_COMPTES'
-
-                          return (
-                            <label
-                              key={privilege.code}
-                              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
-                                checked
-                                  ? 'border-primary/30 bg-primary/5'
-                                  : 'border-outline bg-surface hover:bg-surface-container-low'
-                              } ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
-                            >
-                              <input
-                                type="checkbox"
-                                disabled={disabled}
-                                checked={checked}
-                                onChange={e =>
-                                  updateNewPrivilege(privilege.code, e.target.checked)
-                                }
-                                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
-                              />
-
-                              <span className="min-w-0">
-                                <span className="block text-xs font-semibold text-on-surface">
-                                  {privilege.label}
-                                </span>
-                                <span className="mt-0.5 block text-[11px] leading-relaxed text-on-neutral-soft">
-                                  {privilege.description}
-                                </span>
-                              </span>
-                            </label>
-                          )
-                        })}
-                      </div>
-                    </div>
                   </div>
 
                   {/* SUBMIT */}
@@ -1377,7 +1223,7 @@ export function AdministrationPage({
                       Personnel enregistré
                     </h3>
                     <p className="mt-1 text-xs text-on-neutral-soft">
-                      Consultez les comptes et gérez leurs autorisations.
+                      Consultez les comptes et gérez leur rôle et leur état.
                     </p>
                   </div>
 
@@ -1454,76 +1300,6 @@ export function AdministrationPage({
                             </button>
                           </div>
 
-                          {/* ACCOUNT PRIVILEGES */}
-
-                          <div className="mt-5 rounded-xl border border-outline bg-surface-container-low/20 p-4">
-                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                              <div>
-                                <p className="text-xs font-semibold text-primary">
-                                  Autorisations
-                                </p>
-                                <p className="mt-1 text-[11px] text-on-neutral-soft">
-                                  Modifiez les espaces auxquels ce membre peut accéder.
-                                </p>
-                              </div>
-
-                              <span className="rounded-md bg-surface-container-low px-2 py-1 text-[10px] font-semibold text-on-neutral-soft">
-                                {compte.privileges.length} privilège(s)
-                              </span>
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                              {PRIVILEGES.map(privilege => {
-                                const checked = compte.privileges.includes(privilege.code)
-
-                                const disabled =
-                                  compte.role !== 'ADMIN' &&
-                                  privilege.code === 'GERER_COMPTES'
-
-                                return (
-                                  <label
-                                    key={privilege.code}
-                                    className={`flex items-center gap-2 rounded-lg border border-outline bg-surface px-3 py-2.5 text-xs transition-colors ${
-                                      disabled
-                                        ? 'cursor-not-allowed opacity-50'
-                                        : 'cursor-pointer hover:border-primary/40'
-                                    }`}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      disabled={disabled}
-                                      checked={checked}
-                                      onChange={e =>
-                                        updateAccountPrivilege(
-                                          compte.id,
-                                          privilege.code,
-                                          e.target.checked
-                                        )
-                                      }
-                                      className="h-4 w-4 shrink-0 accent-primary"
-                                    />
-
-                                    <span className="text-on-surface">
-                                      {privilege.label}
-                                    </span>
-                                  </label>
-                                )
-                              })}
-                            </div>
-
-                            <div className="mt-4 flex justify-end">
-                              <button
-                                type="button"
-                                disabled={busy === `privileges-${compte.id}`}
-                                onClick={() => saveAccountPrivileges(compte)}
-                                className={BUTTON_PRIMARY}
-                              >
-                                {busy === `privileges-${compte.id}`
-                                  ? 'Enregistrement...'
-                                  : 'Enregistrer les privilèges'}
-                              </button>
-                            </div>
-                          </div>
                         </article>
                       ))}
                     </div>
@@ -1546,7 +1322,7 @@ export function AdministrationPage({
         </p>
 
         <p className="text-[11px] text-on-neutral-soft">
-          Accès selon les privilèges attribués
+          Accès selon le rôle du compte
         </p>
       </footer>
 

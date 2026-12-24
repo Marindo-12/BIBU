@@ -32,4 +32,5 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Intege
     Optional<Utilisateur> findForLoginAttemptById(@Param("id") Integer id);
 
     boolean existsByRole(com.example.demo.entity.RoleUtilisateur role);
+    long countByRoleAndActif(com.example.demo.entity.RoleUtilisateur role, boolean actif);
 }

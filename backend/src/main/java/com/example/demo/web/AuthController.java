@@ -2,7 +2,6 @@ package com.example.demo.web;
 
 import com.example.demo.entity.RoleUtilisateur;
 import com.example.demo.entity.Utilisateur;
-import com.example.demo.entity.PrivilegeUtilisateur;
 import com.example.demo.security.EmailCodeException;
 import com.example.demo.security.EmailOtpService;
 import com.example.demo.security.AppareilFiableService;
@@ -62,7 +61,7 @@ public class AuthController {
             String trustedDeviceToken
     ) {}
 
-    public record VerifyTwoFactorRequest(@NotBlank String code, boolean rememberDevice) {}
+    public record VerifyTwoFactorRequest(@NotBlank String code, Boolean rememberDevice) {}
 
     public record UserInfo(
             Integer id,
@@ -72,8 +71,7 @@ public class AuthController {
             String email,
             RoleUtilisateur role,
             Integer adherentId,
-            String categorie,
-            List<PrivilegeUtilisateur> privileges
+            String categorie
     ) {}
 
     @PostMapping("/login")
@@ -122,7 +120,7 @@ public class AuthController {
         } catch (EmailCodeException e) {
             return ResponseEntity.status(e.getStatus()).body(Map.of("error", e.getMessage()));
         }
-        String trustedDeviceToken = request.rememberDevice()
+        String trustedDeviceToken = Boolean.TRUE.equals(request.rememberDevice())
                 ? appareilFiableService.memoriser(utilisateur.getId()) : null;
         return ResponseEntity.ok(new LoginResponse(
                 jwtUtil.generateAuthenticationToken(utilisateur.getIdentifiant(), utilisateur.getRole()),
@@ -171,8 +169,7 @@ public class AuthController {
                 utilisateur.getAdherent() != null ? utilisateur.getAdherent().getId() : null,
                 utilisateur.getAdherent() != null && utilisateur.getAdherent().getCategorie() != null
                         ? utilisateur.getAdherent().getCategorie().getNomCategorie()
-                        : utilisateur.getRole().name(),
-                utilisateur.getPrivileges().stream().toList()
+                        : utilisateur.getRole().name()
         );
     }
 }

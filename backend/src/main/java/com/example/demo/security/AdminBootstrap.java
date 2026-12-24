@@ -73,11 +73,7 @@ public class AdminBootstrap implements ApplicationRunner {
         admin.setMotDePasseHash(passwordEncoder.encode(motDePasse));
         admin.setRole(RoleUtilisateur.ADMIN);
         admin.setActif(true);
-        Utilisateur saved = utilisateurRepository.save(admin);
-        for (var privilege : com.example.demo.entity.PrivilegeUtilisateur.values()) {
-            jdbc.sql("INSERT INTO utilisateur_privilege (id_utilisateur, privilege) VALUES (:id, :privilege)")
-                    .param("id", saved.getId()).param("privilege", privilege.name()).update();
-        }
+        utilisateurRepository.save(admin);
         log.info("Compte administrateur initial créé à partir de la configuration.");
     }
 }

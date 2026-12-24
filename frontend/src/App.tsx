@@ -192,7 +192,7 @@ function ShellProvider({ children }: { children: ReactNode }) {
   }, [loadAppearance])
 
   useEffect(() => {
-    if (!user || user.role === 'ADHERENT' || !user.privileges.includes('VOIR_TABLEAU')) return
+    if (!user || user.role === 'ADHERENT') return
     let active = true
     apiGet<DashboardData>('/api/dashboard')
       .then((data) => {
@@ -311,28 +311,24 @@ function PublicRoutes() {
 
 function StaffRoutes() {
   const { user, handleNavigate, handleOpenOuvrage, handleEditOuvrage, handleVoirOuvrages, loadDashboard } = useShell()
-  const privileges = user!.privileges
-  const has = (privilege: SessionUser['privileges'][number]) => privileges.includes(privilege)
-  const fallback = has('VOIR_TABLEAU') ? '/tableau-de-bord'
-    : has('GERER_CATALOGUE') ? '/catalogue'
-      : has('GERER_ADHERENTS') ? '/adherents' : '/profil'
+  const fallback = '/tableau-de-bord'
 
   return (
     <ProtectedRoute allowedRoles={['ADMIN', 'BIBLIOTHECAIRE']}>
       <Routes>
         <Route element={<StaffLayout />}>
-          <Route path="/tableau-de-bord" element={has('VOIR_TABLEAU') ? (user!.role === 'ADMIN'
-            ? <AdminDashboardPage onNavigate={handleNavigate} privileges={privileges} />
-            : <TableauDeBordPage onNavigate={handleNavigate} />) : <Navigate to={fallback} replace />} />
-          <Route path="/catalogue" element={has('GERER_CATALOGUE') ? <CataloguePage role={user!.role} onOpenOuvrage={handleOpenOuvrage} onEditOuvrage={handleEditOuvrage} /> : <Navigate to={fallback} replace />} />
-          <Route path="/detail-ouvrage/:id" element={has('GERER_CATALOGUE') ? <DetailOuvragePageRoute canLoadAdherents={has('GERER_ADHERENTS') || has('GERER_CIRCULATION')} /> : <Navigate to={fallback} replace />} />
-          <Route path="/exemplaires" element={has('GERER_CATALOGUE') ? <ExemplairesPage /> : <Navigate to={fallback} replace />} />
-          <Route path="/auteurs" element={has('GERER_CATALOGUE') ? <AuteursPage role={user!.role} onVoirOuvrages={handleVoirOuvrages} /> : <Navigate to={fallback} replace />} />
-          <Route path="/emprunts-retours" element={has('GERER_CIRCULATION') ? <EmpruntsRetoursPage onRefreshShell={loadDashboard} /> : <Navigate to={fallback} replace />} />
-          <Route path="/reservations" element={has('GERER_CIRCULATION') ? <ReservationsPage onRefreshShell={loadDashboard} /> : <Navigate to={fallback} replace />} />
-          <Route path="/adherents" element={has('GERER_ADHERENTS') ? <AdherentsPage onRefreshShell={loadDashboard} /> : <Navigate to={fallback} replace />} />
-          <Route path="/statistiques" element={has('VOIR_STATISTIQUES') ? <StatistiquesPage /> : <Navigate to={fallback} replace />} />
-          <Route path="/administration" element={has('GERER_CONFIGURATION') || has('GERER_COMPTES') ? <AdministrationPage privileges={privileges} /> : <Navigate to={fallback} replace />} />
+          <Route path="/tableau-de-bord" element={user!.role === 'ADMIN'
+            ? <AdminDashboardPage onNavigate={handleNavigate} />
+            : <TableauDeBordPage onNavigate={handleNavigate} />} />
+          <Route path="/catalogue" element={<CataloguePage role={user!.role} onOpenOuvrage={handleOpenOuvrage} onEditOuvrage={handleEditOuvrage} />} />
+          <Route path="/detail-ouvrage/:id" element={<DetailOuvragePageRoute canLoadAdherents />} />
+          <Route path="/exemplaires" element={<ExemplairesPage />} />
+          <Route path="/auteurs" element={<AuteursPage role={user!.role} onVoirOuvrages={handleVoirOuvrages} />} />
+          <Route path="/emprunts-retours" element={<EmpruntsRetoursPage onRefreshShell={loadDashboard} />} />
+          <Route path="/reservations" element={<ReservationsPage onRefreshShell={loadDashboard} />} />
+          <Route path="/adherents" element={<AdherentsPage onRefreshShell={loadDashboard} />} />
+          <Route path="/statistiques" element={<StatistiquesPage />} />
+          <Route path="/administration" element={user!.role === 'ADMIN' ? <AdministrationPage /> : <Navigate to={fallback} replace />} />
           <Route path="/profil" element={<ProfilPage role={user!.role} />} />
         </Route>
         <Route path="*" element={<Navigate to={fallback} replace />} />

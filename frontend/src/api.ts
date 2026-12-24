@@ -1,4 +1,4 @@
-import type { PrivilegeCode, SessionUser } from './types'
+import type { SessionUser } from './types'
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 const TOKEN_KEY = 'bibu_token'
@@ -41,7 +41,6 @@ export interface AuthResponse {
     role: SessionUser['role']
     adherentId: number | null
     categorie: string
-    privileges: PrivilegeCode[]
   }
 }
 
@@ -183,7 +182,6 @@ export async function apiGetCurrentUser(): Promise<SessionUser> {
     initiales: `${result.prenom[0] ?? ''}${result.nom[0] ?? ''}`.toUpperCase(),
     titre: result.categorie,
     adherentId: result.adherentId,
-    privileges: result.privileges ?? [],
   }
 }
 
@@ -203,6 +201,5 @@ function toSessionUser(result: AuthResponse): SessionUser {
     initiales: `${user.prenom[0] ?? ''}${user.nom[0] ?? ''}`.toUpperCase(),
     titre: user.categorie,
     adherentId: user.adherentId,
-    privileges: user.privileges ?? [],
   }
 }
