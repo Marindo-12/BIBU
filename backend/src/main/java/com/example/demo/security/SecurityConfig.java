@@ -58,7 +58,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/dashboard", "/api/statistiques")
                             .hasAnyRole("ADMIN", "BIBLIOTHECAIRE")
                         .requestMatchers("/api/emprunts/**", "/api/retours/**")
-                            .hasAnyRole("ADMIN", "BIBLIOTHECAIRE")
+                            .hasAnyRole("ADHERENT", "ADMIN", "BIBLIOTHECAIRE")
                         .requestMatchers(HttpMethod.GET, "/api/reservations/**")
                             .hasAnyRole("ADHERENT", "ADMIN", "BIBLIOTHECAIRE")
                         .requestMatchers(HttpMethod.PATCH, "/api/reservations/*/annuler")

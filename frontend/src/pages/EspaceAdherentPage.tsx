@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertCircle, Bell, Bookmark, BookOpen, CalendarClock, Check, Clock3, Search, UserRound } from 'lucide-react'
+import { AlertCircle, Bookmark, BookOpen, CalendarClock, Check, Clock3, Search, UserRound } from 'lucide-react'
 import { apiGet, apiPatch, apiPost } from '../api'
 import { BookCover } from '../components/BookCover'
 import type { Ouvrage, PortailAdherentData, AdherentEmpruntResume } from '../types'
@@ -175,17 +175,6 @@ export function EspaceAdherentPage() {
         </div>
       )}
 
-      {adherent.estBloque && (
-        <div className="flex items-start gap-3 rounded-2xl border border-danger bg-danger-soft p-4 text-sm text-on-danger-soft">
-          <Bell size={18} className="mt-0.5 shrink-0" />
-          <div>
-            <strong>Action requise</strong>
-            <p className="mt-1">{adherent.motifBlocage ?? 'Votre compte nécessite une régularisation.'}</p>
-            <p className="mt-1 text-xs">Retournez les ouvrages en retard ou contactez la bibliothèque.</p>
-          </div>
-        </div>
-      )}
-
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
           icon={<BookOpen size={18} />}
@@ -301,7 +290,7 @@ export function EspaceAdherentPage() {
                       <td className="px-5 py-4 text-right">
                         <button
                           type="button"
-                          disabled={emprunt.estEnRetard || emprunt.nombreRenouvellements >= 2 || renewingId === emprunt.id || adherent.estBloque}
+                          disabled={renewingId === emprunt.id}
                           onClick={() => void prolonger(emprunt)}
                           className="h-9 rounded-lg border border-outline-strong px-3 text-xs font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-40"
                         >
@@ -384,7 +373,7 @@ export function EspaceAdherentPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={reservationsActives.some((r) => r.idOuvrage === ouvrage.id) || reservingId === ouvrage.id || adherent.estBloque}
+                    disabled={reservationsActives.some((r) => r.idOuvrage === ouvrage.id) || reservingId === ouvrage.id}
                     onClick={() => void reserver(ouvrage)}
                     className="h-8 rounded-lg border border-outline px-2 text-xs font-semibold text-accent disabled:opacity-40"
                   >

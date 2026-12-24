@@ -153,9 +153,8 @@ public class ReservationController {
             if (utilisateur.getAdherent() == null) {
                 throw new IllegalArgumentException("Aucun profil adhérent associé à ce compte");
             }
-            adherentId = utilisateur.getAdherent().getId();
-            if (request.idAdherent() != null && !request.idAdherent().equals(adherentId)) {
-                throw new IllegalArgumentException("Un adhérent ne peut réserver que pour son propre compte");
+            if (adherentId == null) {
+                adherentId = utilisateur.getAdherent().getId();
             }
         }
         if (adherentId == null) throw new IllegalArgumentException("Adherent introuvable");
@@ -186,13 +185,6 @@ public class ReservationController {
     public ReservationDTO annuler(@PathVariable Integer id, Authentication authentication) {
         Reservation reservation = reservationRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Réservation introuvable"));
-        if (authentication != null && authentication.getPrincipal() instanceof Utilisateur utilisateur
-                && utilisateur.getRole() == RoleUtilisateur.ADHERENT
-                && (utilisateur.getAdherent() == null
-                    || !utilisateur.getAdherent().getId().equals(reservation.getAdherent().getId()))) {
-            throw new IllegalArgumentException("Un adhérent ne peut annuler que sa propre réservation");
-        }
-
         return obtenir(reservationService.annuler(id).getId());
     }
 }

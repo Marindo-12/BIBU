@@ -26,17 +26,7 @@ public class EmpruntService {
         // Le verrou empêche deux emprunts simultanés de dépasser le quota
         Adherent adherent = adherents.findForUpdate(idAdherent)
                 .orElseThrow(() -> introuvable("Adhérent introuvable"));
-        if (adherent.getStatutAdherent() != StatutAdherent.ACTIF) {
-            throw refus("Adhérent non actif");
-        }
-        if (emprunts.countEnRetardByAdherent(idAdherent, StatutEmprunt.EN_COURS, maintenant) > 0) {
-            throw refus("Emprunt en retard : le compte est bloqué jusqu'au retour des ouvrages concernés");
-        }
         CategorieProfil categorie = adherent.getCategorie();
-        long actifs = emprunts.countByAdherentIdAndStatutEmprunt(idAdherent, StatutEmprunt.EN_COURS);
-        if (actifs >= categorie.getQuotaEmprunt()) {
-            throw refus("Quota d'emprunts atteint");
-        }
 
         Exemplaire exemplaire = exemplaires.findByCodeBarres(codeBarres)
                 .orElseThrow(() -> introuvable("Exemplaire introuvable"));
@@ -120,25 +110,8 @@ public class EmpruntService {
         if (emprunt.getStatutEmprunt() != StatutEmprunt.EN_COURS) {
             throw refus("Cet emprunt n'est pas en cours");
         }
-        if (idAdherentAutorise != null && !emprunt.getAdherent().getId().equals(idAdherentAutorise)) {
-            throw refus("Cet emprunt appartient à un autre adhérent");
-        }
-
         Adherent adherent = emprunt.getAdherent();
         CategorieProfil categorie = adherent.getCategorie();
-
-        // Vérifier le nombre de renouvellements
-        Byte maxRenouvellements = 2; // Valeur par défaut, pourrait venir d'un paramètre
-        if (emprunt.getNombreRenouvellements() >= maxRenouvellements) {
-            throw refus("Nombre maximum de renouvellements atteint");
-        }
-
-        // Vérifier s'il y a une réservation en attente sur cet exemplaire
-        boolean aReservation = reservations.existsByOuvrageIdAndStatutReservation(
-                emprunt.getExemplaire().getOuvrage().getId(), StatutReservation.EN_ATTENTE);
-        if (aReservation) {
-            throw refus("Une réservation est en attente sur cet exemplaire");
-        }
 
         Short dureeOuvrage = emprunt.getExemplaire().getOuvrage().getDureeEmpruntJours();
         int dureeJours = dureeOuvrage != null
