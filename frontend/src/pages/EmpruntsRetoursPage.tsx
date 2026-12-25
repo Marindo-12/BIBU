@@ -93,13 +93,18 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
   const selectedAdherent = adherents.find((a) => String(a.id) === selectedAdherentId) ?? null
   const reservationsAdherent = reservations.filter((reservation) =>
     reservation.idAdherent === selectedAdherent?.id
-    && reservation.statutReservation === 'DISPONIBLE',
+    && (reservation.statutReservation === 'DISPONIBLE'
+      || reservation.statutReservation === 'EN_ATTENTE'),
   )
   const reservationValide = reservationsAdherent.find((reservation) =>
+    reservation.statutReservation === 'DISPONIBLE'
+    &&
     reservation.dateExpiration
     && new Date(reservation.dateExpiration).getTime() > Date.now(),
   )
   const reservationExpiree = reservationsAdherent.find((reservation) =>
+    reservation.statutReservation === 'DISPONIBLE'
+    &&
     reservation.dateExpiration
     && new Date(reservation.dateExpiration).getTime() <= Date.now(),
   )
@@ -198,6 +203,8 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
     loanBlockReason = 'La réservation est expirée : aucun emprunt ne peut être créé.'
   } else if (reservationValide && selectedOuvrage?.id !== reservationValide.idOuvrage) {
     loanBlockReason = 'Cet adhérent a déjà une réservation valide : sélectionnez l’ouvrage réservé.'
+  } else if (reservationsAdherent.some((reservation) => reservation.statutReservation === 'EN_ATTENTE')) {
+    loanBlockReason = 'Cet adhérent est en attente : aucun exemplaire n’est encore attribué.'
   } else if (reservationsAdherent.length === 0) {
     loanBlockReason = 'Cet adhérent n’a aucune réservation valide.'
   } else if (!selectedOuvrage) {
@@ -380,6 +387,10 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
                   ) : reservationExpiree ? (
                     <div className="mt-gutter-sm rounded-DEFAULT border border-danger bg-danger-soft p-gutter-sm text-on-danger-soft">
                       Cette réservation a expiré depuis le {new Date(reservationExpiree.dateExpiration!).toLocaleString('fr-FR')}. Aucun emprunt ne peut être créé avec cette réservation.
+                    </div>
+                  ) : reservationsAdherent.some((reservation) => reservation.statutReservation === 'EN_ATTENTE') ? (
+                    <div className="mt-gutter-sm rounded-DEFAULT border border-warning bg-warning-soft p-gutter-sm text-on-warning-soft">
+                      Cet adhérent est en attente. Aucun exemplaire n’est encore attribué; attendez un retour ou validez une réservation disponible.
                     </div>
                   ) : (
                     <div className="mt-gutter-sm rounded-DEFAULT border border-outline bg-surface-container-low p-gutter-sm text-on-neutral-soft">
