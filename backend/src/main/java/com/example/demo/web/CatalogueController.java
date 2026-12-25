@@ -61,7 +61,8 @@ public class CatalogueController {
             List<String> codesDisponibles,
             List<AuteurLink> auteurs,
             String auteursLabel,
-            int nbReservationsActives
+            int nbReservationsActives,
+            int nbEmprunts
     ) {}
 
     public record OuvrageDetailDTO(
@@ -161,7 +162,10 @@ public class CatalogueController {
                            THEN e.code_barres END ORDER BY e.code_barres) AS codes_disponibles,
                        (SELECT COUNT(*) FROM reserver r
                         WHERE r.id_ouvrage = o.id_ouvrage
-                          AND r.statut_reservation IN ('EN_ATTENTE','DISPONIBLE')) AS reservations_actives
+                          AND r.statut_reservation IN ('EN_ATTENTE','DISPONIBLE')) AS reservations_actives,
+                       (SELECT COUNT(*) FROM emprunter emp
+                        JOIN exemplaire ee ON ee.id_exemplaire = emp.id_exemplaire
+                        WHERE ee.id_ouvrage = o.id_ouvrage) AS nb_emprunts
                 FROM ouvrage o
                 LEFT JOIN exemplaire e ON e.id_ouvrage = o.id_ouvrage
                 GROUP BY o.id_ouvrage, o.isbn, o.titre, o.sous_titre, o.edition,
@@ -194,7 +198,8 @@ public class CatalogueController {
                             codes == null ? List.of() : List.of(codes.split(",")),
                             auteurs,
                             auteurs.stream().map(AuteurLink::nomComplet).reduce((a, b) -> a + ", " + b).orElse(""),
-                            rs.getInt("reservations_actives")
+                            rs.getInt("reservations_actives"),
+                            rs.getInt("nb_emprunts")
                     );
                 })
                 .list();
@@ -237,7 +242,7 @@ public class CatalogueController {
                 ouvrage.anneePublication(), ouvrage.langue(), ouvrage.editeur(), ouvrage.resume(),
                 ouvrage.domaine(), ouvrage.classification(), ouvrage.couvertureUrl(), ouvrage.dureeEmpruntJours(), ouvrage.total(),
                 ouvrage.disponibles(), ouvrage.tauxDisponibilite(), ouvrage.codesDisponibles(),
-                ouvrage.auteurs(), ouvrage.auteursLabel(), ouvrage.nbReservationsActives(), exemplaires
+                ouvrage.auteurs(), ouvrage.auteursLabel(), ouvrage.nbReservationsActives(), ouvrage.nbEmprunts(), exemplaires
         );
     }
 

@@ -69,6 +69,7 @@ type SortField =
   | 'auteur'
   | 'annee'
   | 'disponibilite'
+  | 'emprunts'
 
 type SortDirection = 'asc' | 'desc'
 
@@ -177,6 +178,9 @@ function getSortValue(
 
     case 'disponibilite':
       return ouvrage.disponibles
+
+    case 'emprunts':
+      return ouvrage.nbEmprunts
 
     default:
       return ''
@@ -900,6 +904,9 @@ export function CataloguePage({
 
                   <td className="px-4 py-3">
                     <Availability ouvrage={ouvrage} />
+                    <p className="mt-2 text-xs text-on-neutral-soft">
+                      {ouvrage.nbEmprunts} emprunt{ouvrage.nbEmprunts === 1 ? '' : 's'}
+                    </p>
                   </td>
 
                   <td className="px-5 py-3">
@@ -969,6 +976,9 @@ export function CataloguePage({
               </div>
 
               <Availability ouvrage={ouvrage} />
+              <p className="text-xs text-on-neutral-soft">
+                {ouvrage.nbEmprunts} emprunt{ouvrage.nbEmprunts === 1 ? '' : 's'}
+              </p>
 
               <div className="border-t border-outline pt-3">
                 {renderActions(ouvrage)}
@@ -1438,13 +1448,18 @@ export function CataloguePage({
             <Field label="Trier par">
               <select
                 value={sortField}
-                onChange={e => setSortField(e.target.value as SortField)}
+                onChange={e => {
+                  const field = e.target.value as SortField
+                  setSortField(field)
+                  if (field === 'emprunts') setSortDirection('desc')
+                }}
                 className={FIELD}
               >
                 <option value="titre">Titre</option>
                 <option value="auteur">Auteur</option>
                 <option value="annee">Année</option>
                 <option value="disponibilite">Disponibilité</option>
+                <option value="emprunts">Nombre d’emprunts</option>
               </select>
             </Field>
           </div>

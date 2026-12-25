@@ -38,4 +38,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Intege
             Integer idAdherent, Integer idOuvrage, List<StatutReservation> statuts);
 
     long countByStatutReservationIn(List<StatutReservation> statuts);
+
+    boolean existsByCodeCertificat(String codeCertificat);
+
+    Optional<Reservation> findByCodeCertificat(String codeCertificat);
 }

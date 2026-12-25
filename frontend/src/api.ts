@@ -139,6 +139,23 @@ export function apiDelete<T = void>(url: string): Promise<T> {
   return request<T>(url, { method: 'DELETE' })
 }
 
+export async function apiDownloadPdf(url: string, filename: string): Promise<void> {
+  const token = getAccessToken()
+  const headers = new Headers()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  const response = await fetch(url, { headers })
+  if (!response.ok) throw new ApiError('Impossible de télécharger le certificat.', response.status)
+  const blob = await response.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = objectUrl
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(objectUrl)
+}
+
 export async function apiLogin(identifiant: string, password: string): Promise<AuthResponse> {
   const result = await request<AuthResponse>('/api/auth/login', {
     method: 'POST',

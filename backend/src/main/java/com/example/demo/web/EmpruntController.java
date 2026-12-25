@@ -3,6 +3,11 @@ package com.example.demo.web;
 import com.example.demo.entity.StatutEmprunt;
 import com.example.demo.service.EmpruntResultat;
 import com.example.demo.service.EmpruntService;
+import com.example.demo.service.CertificatePdfService;
+import com.example.demo.repository.EmpruntRepository;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -24,6 +29,7 @@ public class EmpruntController {
 
     public record EmpruntDTO(
             Integer id,
+            String codeCertificat,
             Integer idAdherent,
             String adherentNom,
             String numeroInscription,
@@ -45,15 +51,18 @@ public class EmpruntController {
 
     private final EmpruntService service;
     private final JdbcClient jdbc;
+    private final EmpruntRepository empruntRepository;
+    private final CertificatePdfService certificatePdfService;
 
     @GetMapping
     public List<EmpruntDTO> lister(
             @RequestParam(required = false) Integer idAdherent,
             @RequestParam(required = false) StatutEmprunt statut,
-            @RequestParam(required = false) Boolean enRetard
+            @RequestParam(required = false) Boolean enRetard,
+            @RequestParam(required = false) String codeCertificat
     ) {
         StringBuilder sql = new StringBuilder("""
-                SELECT e.id_emprunt, e.id_adherent, a.nom, a.prenom, a.numero_inscription,
+                SELECT e.id_emprunt, e.code_certificat, e.id_adherent, a.nom, a.prenom, a.numero_inscription,
                        e.id_exemplaire, ex.code_barres, ex.id_ouvrage, o.titre,
                        e.date_emprunt, e.date_retour_prevue, e.date_retour_effective,
                        e.statut_emprunt, e.nombre_renouvellements, o.duree_emprunt_jours,
@@ -78,12 +87,18 @@ public class EmpruntController {
         if (Boolean.TRUE.equals(enRetard)) {
             sql.append(" AND e.statut_emprunt = 'EN_COURS' AND e.date_retour_prevue < NOW()");
         }
+        if (codeCertificat != null && !codeCertificat.isBlank()) {
+            sql.append(" AND e.code_certificat LIKE '%")
+                    .append(codeCertificat.trim().toUpperCase().replace("'", "''"))
+                    .append("%'");
+        }
 
         sql.append(" ORDER BY e.date_emprunt DESC");
 
         return jdbc.sql(sql.toString())
                 .query((rs, i) -> new EmpruntDTO(
                         rs.getInt("id_emprunt"),
+                        rs.getString("code_certificat"),
                         rs.getInt("id_adherent"),
                         rs.getString("nom") + " " + rs.getString("prenom"),
                         rs.getString("numero_inscription"),
@@ -107,7 +122,7 @@ public class EmpruntController {
 
     @GetMapping("/{id}")
     public EmpruntDTO obtenir(@PathVariable Integer id) {
-        return lister(null, null, null).stream()
+        return lister(null, null, null, null).stream()
                 .filter(e -> e.id().equals(id))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Emprunt introuvable"));
@@ -115,7 +130,45 @@ public class EmpruntController {
 
     @GetMapping("/adherent/{adherentId}")
     public List<EmpruntDTO> parAdherent(@PathVariable Integer adherentId) {
-        return lister(adherentId, null, null);
+        return lister(adherentId, null, null, null);
+    }
+
+    @GetMapping("/code/{code}")
+    public EmpruntDTO rechercherParCode(@PathVariable String code,
+                                        Authentication authentication) {
+        com.example.demo.entity.Emprunt emprunt = empruntRepository.findByCodeCertificat(code.trim().toUpperCase())
+                .orElseThrow(() -> new IllegalArgumentException("Certificat d'emprunt introuvable"));
+        if (authentication != null && authentication.getPrincipal() instanceof com.example.demo.entity.Utilisateur utilisateur
+                && utilisateur.getRole() == com.example.demo.entity.RoleUtilisateur.ADHERENT
+                && (utilisateur.getAdherent() == null
+                    || !utilisateur.getAdherent().getId().equals(emprunt.getAdherent().getId()))) {
+            throw new IllegalArgumentException("Ce certificat appartient à un autre adhérent");
+        }
+        return obtenir(emprunt.getId());
+    }
+
+    @GetMapping("/{id}/certificat")
+    public ResponseEntity<byte[]> certificat(@PathVariable Integer id,
+                                              @RequestParam(defaultValue = "ADHERENT") String copie,
+                                              Authentication authentication) {
+        com.example.demo.entity.Emprunt emprunt = empruntRepository.findForUpdate(id)
+                .orElseThrow(() -> new IllegalArgumentException("Emprunt introuvable"));
+        if (authentication != null && authentication.getPrincipal() instanceof com.example.demo.entity.Utilisateur utilisateur
+                && utilisateur.getRole() == com.example.demo.entity.RoleUtilisateur.ADHERENT
+                && (utilisateur.getAdherent() == null
+                    || !utilisateur.getAdherent().getId().equals(emprunt.getAdherent().getId()))) {
+            throw new IllegalArgumentException("Ce certificat appartient à un autre adhérent");
+        }
+        String copieNormalisee = copie.trim().toUpperCase();
+        if (!copieNormalisee.equals("ADHERENT") && !copieNormalisee.equals("BIBLIOTHECAIRE")) {
+            throw new IllegalArgumentException("Copie de certificat invalide");
+        }
+        byte[] pdf = certificatePdfService.emprunt(emprunt, copieNormalisee);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDispositionFormData("attachment", "emprunt-" + emprunt.getCodeCertificat() + "-" + copieNormalisee + ".pdf");
+        headers.setCacheControl("no-store");
+        return ResponseEntity.ok().headers(headers).body(pdf);
     }
 
     @PostMapping

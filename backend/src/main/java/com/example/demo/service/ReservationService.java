@@ -20,6 +20,7 @@ public class ReservationService {
     private final AdherentRepository adherents;
     private final OuvrageRepository ouvrages;
     private final ExemplaireRepository exemplaires;
+    private final CertificateCodeGenerator certificateCodeGenerator;
 
     @Transactional
     public Reservation creer(Integer idOuvrage, Integer idAdherent, Integer idExemplaire) {
@@ -37,6 +38,11 @@ public class ReservationService {
         r.setAdherent(adherent);
         r.setOuvrage(ouvrage);
         r.setDateReservation(maintenant);
+        String codeCertificat;
+        do {
+            codeCertificat = certificateCodeGenerator.generate();
+        } while (reservations.existsByCodeCertificat(codeCertificat));
+        r.setCodeCertificat(codeCertificat);
 
         Exemplaire exemplaire = null;
         if (idExemplaire != null) {

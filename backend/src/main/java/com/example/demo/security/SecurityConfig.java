@@ -63,6 +63,8 @@ public class SecurityConfig {
                             .hasAnyRole("ADHERENT", "ADMIN", "BIBLIOTHECAIRE")
                         .requestMatchers(HttpMethod.PATCH, "/api/reservations/*/annuler")
                             .hasAnyRole("ADHERENT", "ADMIN", "BIBLIOTHECAIRE")
+                        .requestMatchers(HttpMethod.PATCH, "/api/reservations/*/remettre")
+                            .hasAnyRole("ADMIN", "BIBLIOTHECAIRE")
                         .requestMatchers(HttpMethod.GET, "/api/adherents/**")
                             .hasAnyRole("ADMIN", "BIBLIOTHECAIRE")
                         .requestMatchers(HttpMethod.POST, "/api/adherents/**", "/api/emprunts/**")

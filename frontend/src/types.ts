@@ -69,6 +69,7 @@ export interface Ouvrage {
   auteurs: AuteurLink[]
   auteursLabel: string
   nbReservationsActives: number
+  nbEmprunts: number
 }
 
 export interface Exemplaire {
@@ -123,6 +124,7 @@ export interface AuteurDetail {
 
 export interface AdherentEmpruntResume {
   id: number
+  codeCertificat: string
   titreOuvrage: string
   codeBarres: string
   dateRetourPrevue: string
@@ -156,6 +158,7 @@ export interface Adherent {
 
 export interface EmpruntRecord {
   id: number
+  codeCertificat: string
   idAdherent: number
   adherentNom: string
   numeroInscription: string
@@ -177,6 +180,7 @@ export interface EmpruntRecord {
 
 export interface ReservationRecord {
   id: number
+  codeCertificat: string
   rangFifo: number | null
   idOuvrage: number
   titreOuvrage: string
@@ -275,6 +279,7 @@ export interface PortailAdherentData {
   mesEmprunts: AdherentEmpruntResume[]
   mesReservations: Array<{
     id: number
+    codeCertificat: string
     idOuvrage: number
     titreOuvrage: string
     statutReservation: string
@@ -283,4 +288,14 @@ export interface PortailAdherentData {
     heuresRestantes: number | null
     rangFifo: number
   }>
+  statistiques: {
+    empruntsTotal: number
+    empruntsRetournes: number
+    empruntsEnCours: number
+    empruntsEnRetard: number
+    reservationsActives: number
+    reservationsPretes: number
+    reservationsExpirees: number
+    reservationsAnnulees: number
+  }
 }

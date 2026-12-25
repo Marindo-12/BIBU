@@ -276,6 +276,16 @@ export function Layout({
           </div>
         )}
 
+        {!isStaff && (
+          <div>
+            {sectionTitle(t.circulation, compact)}
+            <div className="flex flex-col gap-1">
+              {navItem('emprunts-retours', t.loans, ArrowLeftRight, undefined, undefined, compact)}
+              {navItem('reservations', t.reservations, Bookmark, undefined, reservationsCount, compact)}
+            </div>
+          </div>
+        )}
+
         {isStaff && (
           <div>
             {sectionTitle(t.people, compact)}

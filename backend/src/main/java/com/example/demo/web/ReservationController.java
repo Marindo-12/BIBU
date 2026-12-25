@@ -12,6 +12,10 @@ import com.example.demo.repository.OuvrageRepository;
 import com.example.demo.repository.ReservationRepository;
 import com.example.demo.service.EmpruntService;
 import com.example.demo.service.ReservationService;
+import com.example.demo.service.CertificatePdfService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -37,9 +41,11 @@ public class ReservationController {
     private final JdbcClient jdbc;
     private final EmpruntService empruntService;
     private final ReservationService reservationService;
+    private final CertificatePdfService certificatePdfService;
 
     public record ReservationDTO(
             Integer id,
+            String codeCertificat,
             Integer rangFifo,
             Integer idOuvrage,
             String titreOuvrage,
@@ -61,12 +67,20 @@ public class ReservationController {
 
     @GetMapping
     public List<ReservationDTO> lister(
+            Authentication authentication,
             @RequestParam(required = false) Integer idOuvrage,
             @RequestParam(required = false) Integer idAdherent,
             @RequestParam(required = false) StatutReservation statut
     ) {
+        if (authentication != null && authentication.getPrincipal() instanceof Utilisateur utilisateur
+                && utilisateur.getRole() == RoleUtilisateur.ADHERENT) {
+            if (utilisateur.getAdherent() == null) {
+                throw new IllegalArgumentException("Aucun profil adhérent associé à ce compte");
+            }
+            idAdherent = utilisateur.getAdherent().getId();
+        }
         StringBuilder sql = new StringBuilder("""
-                SELECT r.id_reservation, r.id_ouvrage, o.titre AS titre_ouvrage,
+                SELECT r.id_reservation, r.code_certificat, r.id_ouvrage, o.titre AS titre_ouvrage,
                        r.id_adherent, CONCAT(a.nom, ' ', a.prenom) AS adherent_nom,
                        r.date_reservation, r.statut_reservation,
                        e.id_exemplaire AS id_exemplaire,
@@ -111,6 +125,7 @@ public class ReservationController {
         return jdbc.sql(sql.toString())
                 .query((rs, i) -> new ReservationDTO(
                         rs.getInt("id_reservation"),
+                        rs.getString("code_certificat"),
                         rs.getObject("rang_fifo", Integer.class),
                         rs.getInt("id_ouvrage"),
                         rs.getString("titre_ouvrage"),
@@ -127,21 +142,26 @@ public class ReservationController {
     }
 
     @GetMapping("/{id}")
-    public ReservationDTO obtenir(@PathVariable Integer id) {
-        return lister(null, null, null).stream()
+    public ReservationDTO obtenir(@PathVariable Integer id, Authentication authentication) {
+        return lister(authentication, null, null, null).stream()
                 .filter(r -> r.id().equals(id))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Réservation introuvable"));
     }
 
     @GetMapping("/ouvrage/{ouvrageId}")
-    public List<ReservationDTO> parOuvrage(@PathVariable Integer ouvrageId) {
-        return lister(ouvrageId, null, null);
+    public List<ReservationDTO> parOuvrage(@PathVariable Integer ouvrageId, Authentication authentication) {
+        return lister(authentication, ouvrageId, null, null);
     }
 
     @GetMapping("/adherent/{adherentId}")
-    public List<ReservationDTO> parAdherent(@PathVariable Integer adherentId) {
-        return lister(null, adherentId, null);
+    public List<ReservationDTO> parAdherent(@PathVariable Integer adherentId, Authentication authentication) {
+        if (authentication != null && authentication.getPrincipal() instanceof Utilisateur utilisateur
+                && utilisateur.getRole() == RoleUtilisateur.ADHERENT
+                && utilisateur.getAdherent() != null) {
+            adherentId = utilisateur.getAdherent().getId();
+        }
+        return lister(authentication, null, adherentId, null);
     }
 
     @PostMapping
@@ -159,12 +179,12 @@ public class ReservationController {
         }
         if (adherentId == null) throw new IllegalArgumentException("Adherent introuvable");
         Reservation saved = reservationService.creer(request.idOuvrage(), adherentId, request.idExemplaire());
-        return obtenir(saved.getId());
+        return obtenir(saved.getId(), authentication);
     }
 
     @PatchMapping("/{id}/remettre")
     @Transactional
-    public ReservationDTO remettre(@PathVariable Integer id) {
+    public ReservationDTO remettre(@PathVariable Integer id, Authentication authentication) {
         Reservation reservation = reservationRepository.findForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Réservation introuvable"));
 
@@ -178,13 +198,51 @@ public class ReservationController {
         }
 
         empruntService.emprunter(reservation.getAdherent().getId(), exemplaire.getCodeBarres());
-        return obtenir(id);
+        return obtenir(id, authentication);
     }
 
     @PatchMapping("/{id}/annuler")
     public ReservationDTO annuler(@PathVariable Integer id, Authentication authentication) {
         Reservation reservation = reservationRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Réservation introuvable"));
-        return obtenir(reservationService.annuler(id).getId());
+        return obtenir(reservationService.annuler(id).getId(), authentication);
+    }
+
+    @GetMapping("/code/{code}")
+    public ReservationDTO rechercherParCode(@PathVariable String code,
+                                             Authentication authentication) {
+        Reservation reservation = reservationRepository.findByCodeCertificat(code.trim().toUpperCase())
+                .orElseThrow(() -> new IllegalArgumentException("Certificat de réservation introuvable"));
+        if (authentication != null && authentication.getPrincipal() instanceof Utilisateur utilisateur
+                && utilisateur.getRole() == RoleUtilisateur.ADHERENT
+                && (utilisateur.getAdherent() == null
+                    || !utilisateur.getAdherent().getId().equals(reservation.getAdherent().getId()))) {
+            throw new IllegalArgumentException("Ce certificat appartient à un autre adhérent");
+        }
+        return obtenir(reservation.getId(), authentication);
+    }
+
+    @GetMapping("/{id}/certificat")
+    public ResponseEntity<byte[]> certificat(@PathVariable Integer id,
+                                              @RequestParam(defaultValue = "ADHERENT") String copie,
+                                              Authentication authentication) {
+        Reservation reservation = reservationRepository.findForUpdate(id)
+                .orElseThrow(() -> new IllegalArgumentException("Réservation introuvable"));
+        if (authentication != null && authentication.getPrincipal() instanceof Utilisateur utilisateur
+                && utilisateur.getRole() == RoleUtilisateur.ADHERENT
+                && (utilisateur.getAdherent() == null
+                    || !utilisateur.getAdherent().getId().equals(reservation.getAdherent().getId()))) {
+            throw new IllegalArgumentException("Ce certificat appartient à un autre adhérent");
+        }
+        String copieNormalisee = copie.trim().toUpperCase();
+        if (!copieNormalisee.equals("ADHERENT") && !copieNormalisee.equals("BIBLIOTHECAIRE")) {
+            throw new IllegalArgumentException("Copie de certificat invalide");
+        }
+        byte[] pdf = certificatePdfService.reservation(reservation, copieNormalisee);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDispositionFormData("attachment", "reservation-" + reservation.getCodeCertificat() + "-" + copieNormalisee + ".pdf");
+        headers.setCacheControl("no-store");
+        return ResponseEntity.ok().headers(headers).body(pdf);
     }
 }

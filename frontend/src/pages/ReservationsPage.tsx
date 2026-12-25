@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Plus, Search, X } from 'lucide-react'
-import { apiGet, apiPatch, apiPost } from '../api'
+import { Download, Plus, Search, X } from 'lucide-react'
+import { apiGet, apiPatch, apiPost, apiDownloadPdf } from '../api'
 import { BookCover } from '../components/BookCover'
 import { ModalShell } from '../components/ModalShell'
 import type { Adherent, Exemplaire, Ouvrage, ReservationRecord } from '../types'
@@ -117,7 +117,7 @@ export function ReservationsPage({ onRefreshShell }: ReservationsPageProps) {
 
   const base = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return reservations.filter((r) => !q || `${r.titreOuvrage} ${r.adherentNom} ${r.codeBarresAttribue ?? ''}`.toLowerCase().includes(q))
+    return reservations.filter((r) => !q || `${r.titreOuvrage} ${r.adherentNom} ${r.codeBarresAttribue ?? ''} ${r.codeCertificat}`.toLowerCase().includes(q))
   }, [reservations, query])
 
   // Actives d'abord (à retirer, en attente), puis l'historique, par date décroissante
@@ -330,7 +330,10 @@ export function ReservationsPage({ onRefreshShell }: ReservationsPageProps) {
                     <td className="px-4 py-3">
                       <div className="flex max-w-[300px] items-center gap-3">
                         <BookCover src={ouvrage?.couvertureUrl} alt="" className="h-14 w-10 shrink-0 rounded-md border border-outline object-cover" />
-                        <span className="line-clamp-2 text-sm font-semibold text-on-surface">{r.titreOuvrage}</span>
+                        <div className="min-w-0">
+                          <span className="line-clamp-2 block text-sm font-semibold text-on-surface">{r.titreOuvrage}</span>
+                          <span className="mt-1 block font-mono text-xs font-bold tracking-wide text-primary">{r.codeCertificat}</span>
+                        </div>
                       </div>
                     </td>
                     <td className="px-4 py-3 text-sm text-on-surface">{r.adherentNom}</td>
@@ -361,6 +364,17 @@ export function ReservationsPage({ onRefreshShell }: ReservationsPageProps) {
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void apiDownloadPdf(
+                            `/api/reservations/${r.id}/certificat?copie=BIBLIOTHECAIRE`,
+                            `reservation-${r.codeCertificat}-bibliothecaire.pdf`,
+                          )}
+                          className={`${SMALL_BTN} border border-outline text-primary hover:bg-surface-container-low`}
+                          title="Télécharger le certificat bibliothèque"
+                        >
+                          <Download className="h-3.5 w-3.5" /> PDF
+                        </button>
                         {r.statutReservation === 'DISPONIBLE' && (
                           <button type="button" disabled={busy} onClick={() => void handleRemettre(r.id)} className={`${SMALL_BTN} bg-accent text-on-accent hover:opacity-90`}>Valider le retrait</button>
                         )}

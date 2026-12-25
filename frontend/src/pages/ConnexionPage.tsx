@@ -218,7 +218,7 @@ export function ConnexionPage({ onLogin }: ConnexionPageProps) {
               <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                 <div>
                   <label htmlFor="identifiant" className={LABEL}>
-                    Identifiant ou adresse e-mail
+                    Adresse e-mail
                   </label>
                   <input
                     id="identifiant"

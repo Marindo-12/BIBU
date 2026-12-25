@@ -30,4 +30,8 @@ public interface EmpruntRepository extends JpaRepository<Emprunt, Integer> {
     Optional<Emprunt> findFirstByExemplaireIdAndStatutEmprunt(Integer exemplaireId, StatutEmprunt statut);
 
     List<Emprunt> findByStatutEmprunt(StatutEmprunt statut);
+
+    boolean existsByCodeCertificat(String codeCertificat);
+
+    Optional<Emprunt> findByCodeCertificat(String codeCertificat);
 }

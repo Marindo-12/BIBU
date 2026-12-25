@@ -19,6 +19,7 @@ public class EmpruntService {
     private final ExemplaireRepository exemplaires;
     private final EmpruntRepository emprunts;
     private final ReservationRepository reservations;
+    private final CertificateCodeGenerator certificateCodeGenerator;
 
     public EmpruntResultat emprunter(Integer idAdherent, String codeBarres) {
         LocalDateTime maintenant = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
@@ -48,6 +49,11 @@ public class EmpruntService {
         Emprunt emprunt = new Emprunt();
         emprunt.setAdherent(adherent);
         emprunt.setExemplaire(exemplaire);
+        String codeCertificat;
+        do {
+            codeCertificat = certificateCodeGenerator.generate();
+        } while (emprunts.existsByCodeCertificat(codeCertificat));
+        emprunt.setCodeCertificat(codeCertificat);
         emprunt.setDateEmprunt(maintenant);
         Short dureeOuvrage = exemplaire.getOuvrage().getDureeEmpruntJours();
         int dureeJours = dureeOuvrage != null

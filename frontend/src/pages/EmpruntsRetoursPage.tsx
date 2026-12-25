@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { AlertCircle, BookCheck, BookPlus, CheckCircle2, Search, UserRound } from 'lucide-react'
-import { apiGet, apiPatch, apiPost } from '../api'
+import { AlertCircle, BookCheck, BookPlus, CheckCircle2, Download, Search, UserRound } from 'lucide-react'
+import { apiGet, apiPatch, apiPost, apiDownloadPdf } from '../api'
 import type { Adherent, EmpruntRecord, Exemplaire, Ouvrage, ReservationRecord } from '../types'
 
 interface EmpruntsRetoursPageProps {
@@ -192,7 +192,7 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
       if (filter === 'EN_COURS' && e.statut !== 'EN_COURS') return false
       if (filter === 'RETARD' && !e.estEnRetard) return false
       if (filter === 'RETOURNE' && e.statut !== 'RETOURNE') return false
-      return !q || [e.adherentNom, e.titreOuvrage, e.codeBarres].some((v) => v.toLowerCase().includes(q))
+      return !q || [e.adherentNom, e.titreOuvrage, e.codeBarres, e.codeCertificat].some((v) => v.toLowerCase().includes(q))
     }).sort((a, b) => {
       const delta = new Date(b.dateEmprunt).getTime() - new Date(a.dateEmprunt).getTime()
       return loanSort === 'RECENT' ? delta : -delta
@@ -564,7 +564,7 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
           <table className="w-full text-left border-collapse">
             <thead className="bg-surface-container-low border-b border-outline">
               <tr>
-                {['Adhérent', 'Ouvrage', 'Emprunté le', 'Retour prévu', 'Renouvel.', 'Statut'].map((h) => (
+                {['Adhérent', 'Ouvrage', 'Certificat', 'Emprunté le', 'Retour prévu', 'Renouvel.', 'Statut'].map((h) => (
                   <th key={h} scope="col" className={thCls}>{h}</th>
                 ))}
                 <th scope="col" className={`${thCls} text-right`}>Actions</th>
@@ -573,7 +573,7 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
             <tbody className="divide-y divide-outline">
               {visibleEmprunts.length === 0 && (
                 <tr>
-                  <td colSpan={7} className={`${tdCls} text-center text-on-neutral-soft`}>Aucun emprunt ne correspond à votre sélection.</td>
+                  <td colSpan={8} className={`${tdCls} text-center text-on-neutral-soft`}>Aucun emprunt ne correspond à votre sélection.</td>
                 </tr>
               )}
               {visibleEmprunts.map((e) => {
@@ -594,6 +594,7 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
                       <span className="block text-on-surface">{e.titreOuvrage}</span>
                       <span className="block font-label text-label-sm text-on-neutral-soft">{e.codeBarres}</span>
                     </td>
+                    <td className={`${tdCls} font-mono text-label-sm font-bold text-primary`}>{e.codeCertificat}</td>
                     <td className={`${tdCls} text-on-neutral-soft`}>{fmtDate(e.dateEmprunt)}</td>
                     <td className={`${tdCls} ${e.estEnRetard ? 'text-danger' : 'text-on-surface'}`}>{fmtDate(e.dateRetourPrevue)}</td>
                     <td className={`${tdCls} text-on-neutral-soft`}>{e.nombreRenouvellements} / {e.maxRenouvellements}</td>
@@ -611,6 +612,16 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
                       </span>
                     </td>
                     <td className={`${tdCls} text-right`}>
+                      <button
+                        type="button"
+                        onClick={() => void apiDownloadPdf(
+                          `/api/emprunts/${e.id}/certificat?copie=BIBLIOTHECAIRE`,
+                          `emprunt-${e.codeCertificat}-bibliothecaire.pdf`,
+                        )}
+                        className="mr-gutter-xs inline-flex h-8 items-center gap-gutter-xs rounded-DEFAULT border border-outline-strong px-gutter-sm font-label text-label-sm text-primary"
+                      >
+                        <Download className="h-3.5 w-3.5" /> PDF
+                      </button>
                       {returned ? (
                         <span className="font-label text-label-sm text-on-neutral-soft">
                           Rendu le {e.dateRetourEffective ? fmtDate(e.dateRetourEffective, { day: '2-digit', month: '2-digit' }) : '—'}

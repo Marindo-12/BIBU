@@ -206,6 +206,22 @@ export function EspaceAdherentPage() {
         />
       </section>
 
+      {data.statistiques && (
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[
+            ['Historique des emprunts', data.statistiques.empruntsTotal, 'Tous les prêts enregistrés'],
+            ['Emprunts retournés', data.statistiques.empruntsRetournes, 'Retours validés'],
+            ['Réservations expirées', data.statistiques.reservationsExpirees, 'Délai de retrait dépassé'],
+          ].map(([label, value, detail]) => (
+            <article key={String(label)} className="rounded-2xl border border-outline bg-surface p-5">
+              <p className="text-xs font-semibold text-on-neutral-soft">{label}</p>
+              <p className="mt-2 text-3xl font-bold tabular-nums text-primary">{value}</p>
+              <p className="mt-1 text-xs text-on-neutral-soft">{detail}</p>
+            </article>
+          ))}
+        </section>
+      )}
+
       {reservationsDisponibles.length > 0 && (
         <section className="rounded-2xl border border-success bg-success-soft p-5 text-on-success-soft">
           <div className="flex items-center gap-2 font-semibold"><Check size={18} /> Vos réservations sont prêtes</div>

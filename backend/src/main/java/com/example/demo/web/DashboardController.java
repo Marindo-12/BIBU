@@ -123,6 +123,7 @@ public class DashboardController {
                 """)
                 .query((rs, i) -> new ReservationPrets(
                         rs.getInt("id"),
+                        rs.getString("code_certificat"),
                         rs.getString("titre_ouvrage"),
                         rs.getString("adherent_nom"),
                         rs.getString("code_barres"),
@@ -357,7 +358,19 @@ public class DashboardController {
     public record PortailAdherentData(
             AdherentPortail adherent,
             List<AdherentEmpruntResume> mesEmprunts,
-            List<AdherentReservationResume> mesReservations
+            List<AdherentReservationResume> mesReservations,
+            PortailStatistiques statistiques
+    ) {}
+
+    public record PortailStatistiques(
+            Integer empruntsTotal,
+            Integer empruntsRetournes,
+            Integer empruntsEnCours,
+            Integer empruntsEnRetard,
+            Integer reservationsActives,
+            Integer reservationsPretes,
+            Integer reservationsExpirees,
+            Integer reservationsAnnulees
     ) {}
 
     public record AdherentPortail(
@@ -384,6 +397,7 @@ public class DashboardController {
 
     public record AdherentEmpruntResume(
             Integer id,
+            String codeCertificat,
             String titreOuvrage,
             String codeBarres,
             LocalDateTime dateRetourPrevue,
@@ -394,6 +408,7 @@ public class DashboardController {
 
     public record AdherentReservationResume(
             Integer id,
+            String codeCertificat,
             Integer idOuvrage,
             String titreOuvrage,
             String statutReservation,
@@ -459,7 +474,7 @@ public class DashboardController {
 
         // Emprunts en cours
         List<AdherentEmpruntResume> mesEmprunts = jdbc.sql("""
-                SELECT e.id_emprunt AS id, o.titre AS titre_ouvrage, ex.code_barres,
+                SELECT e.id_emprunt AS id, e.code_certificat, o.titre AS titre_ouvrage, ex.code_barres,
                        e.date_retour_prevue, e.nombre_renouvellements,
                        CASE WHEN e.date_retour_prevue < NOW() THEN 1 ELSE 0 END AS est_en_retard,
                        DATEDIFF(NOW(), e.date_retour_prevue) AS jours_retard
@@ -472,6 +487,7 @@ public class DashboardController {
                 .param(adherentId)
                 .query((rs, i) -> new AdherentEmpruntResume(
                         rs.getInt("id"),
+                        rs.getString("code_certificat"),
                         rs.getString("titre_ouvrage"),
                         rs.getString("code_barres"),
                         rs.getObject("date_retour_prevue", LocalDateTime.class),
@@ -483,7 +499,7 @@ public class DashboardController {
 
         // Réservations
         List<AdherentReservationResume> mesReservations = jdbc.sql("""
-                SELECT r.id_reservation AS id, r.id_ouvrage, o.titre AS titre_ouvrage,
+                SELECT r.id_reservation AS id, r.code_certificat, r.id_ouvrage, o.titre AS titre_ouvrage,
                        r.statut_reservation, e.code_barres AS code_barres_attribue,
                        r.date_expiration,
                        CASE
@@ -512,6 +528,7 @@ public class DashboardController {
                 .param(adherentId)
                 .query((rs, i) -> new AdherentReservationResume(
                         rs.getInt("id"),
+                        rs.getString("code_certificat"),
                         rs.getInt("id_ouvrage"),
                         rs.getString("titre_ouvrage"),
                         rs.getString("statut_reservation"),
@@ -522,6 +539,38 @@ public class DashboardController {
                 ))
                 .list();
 
-        return new PortailAdherentData(adherent, mesEmprunts, mesReservations);
+        Integer empruntsRetournes = jdbc.sql("""
+                SELECT COUNT(*) FROM emprunter
+                WHERE id_adherent = ? AND statut_emprunt = 'RETOURNE'
+                """)
+                .param(adherentId)
+                .query(Integer.class)
+                .single();
+        Integer empruntsTotal = empruntsRetournes + mesEmprunts.size();
+        Integer reservationsPretes = (int) mesReservations.stream()
+                .filter(r -> "DISPONIBLE".equals(r.statutReservation()))
+                .count();
+        Integer reservationsActives = (int) mesReservations.stream()
+                .filter(r -> "EN_ATTENTE".equals(r.statutReservation()) || "DISPONIBLE".equals(r.statutReservation()))
+                .count();
+        Integer reservationsExpirees = (int) mesReservations.stream()
+                .filter(r -> "EXPIREE".equals(r.statutReservation()))
+                .count();
+        Integer reservationsAnnulees = (int) mesReservations.stream()
+                .filter(r -> "ANNULEE".equals(r.statutReservation()))
+                .count();
+
+        PortailStatistiques statistiques = new PortailStatistiques(
+                empruntsTotal,
+                empruntsRetournes,
+                mesEmprunts.size(),
+                (int) mesEmprunts.stream().filter(AdherentEmpruntResume::estEnRetard).count(),
+                reservationsActives,
+                reservationsPretes,
+                reservationsExpirees,
+                reservationsAnnulees
+        );
+
+        return new PortailAdherentData(adherent, mesEmprunts, mesReservations, statistiques);
     }
 }

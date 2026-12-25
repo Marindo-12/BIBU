@@ -44,4 +44,7 @@ public class Emprunt {
 
     private LocalDateTime rappelRetardEnvoyeLe;
 
+    @Column(name = "code_certificat", length = 6, nullable = false, unique = true)
+    private String codeCertificat;
+
 }

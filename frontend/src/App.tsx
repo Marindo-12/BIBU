@@ -15,6 +15,8 @@ import { AdherentsPage } from './pages/AdherentsPage'
 import { StatistiquesPage } from './pages/StatistiquesPage'
 import { AdministrationPage } from './pages/AdministrationPage'
 import { EspaceAdherentPage } from './pages/EspaceAdherentPage'
+import { AdherentEmpruntsPage } from './pages/AdherentEmpruntsPage'
+import { AdherentReservationsPage } from './pages/AdherentReservationsPage'
 import { ProfilPage } from './pages/ProfilPage'
 import { apiGet, apiGetCurrentUser, apiLogout, clearAccessToken } from './api'
 import { setAppearance, useAppearance } from './components/Appearance'
@@ -348,6 +350,8 @@ function AdherentRoutes() {
           <Route path="/detail-ouvrage/:id" element={<DetailOuvragePageRoute />} />
           <Route path="/auteurs" element={<AuteursPage role={user!.role} onVoirOuvrages={handleVoirOuvrages} />} />
           <Route path="/portail-adherent" element={<EspaceAdherentPage />} />
+          <Route path="/emprunts-retours" element={<AdherentEmpruntsPage />} />
+          <Route path="/reservations" element={<AdherentReservationsPage />} />
           <Route path="/profil" element={<ProfilPage role={user!.role} />} />
         </Route>
         <Route path="*" element={<Navigate to="/portail-adherent" replace />} />
