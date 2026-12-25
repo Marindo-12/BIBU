@@ -11,6 +11,7 @@ interface ReservationsPageProps {
 
 type Statut = ReservationRecord['statutReservation']
 type CopyStatut = Exemplaire['statutExemplaire']
+type DateSort = 'RECENT' | 'ANCIEN'
 
 // Cycle de vie d'un exemplaire : DISPONIBLE → RESERVE (bloqué 48 h) → EMPRUNTE → DISPONIBLE
 const COPY_STATUTS: Record<CopyStatut, { label: string; badge: string }> = {
@@ -76,6 +77,7 @@ export function ReservationsPage({ onRefreshShell }: ReservationsPageProps) {
   const [busy, setBusy] = useState(false)
   const [query, setQuery] = useState('')
   const [statutFilter, setStatutFilter] = useState<Statut | 'ALL'>('ALL')
+  const [dateSort, setDateSort] = useState<DateSort>('RECENT')
   const [modalOpen, setModalOpen] = useState(false)
   const [toCancel, setToCancel] = useState<ReservationRecord | null>(null)
   const [idOuvrage, setIdOuvrage] = useState('')
@@ -122,9 +124,16 @@ export function ReservationsPage({ onRefreshShell }: ReservationsPageProps) {
   const rows = useMemo(
     () => base
       .filter((r) => statutFilter === 'ALL' || r.statutReservation === statutFilter)
-      .sort((a, b) => STATUTS[a.statutReservation].priority - STATUTS[b.statutReservation].priority
-        || (a.statutReservation === 'EN_ATTENTE' ? (a.rangFifo ?? 0) - (b.rangFifo ?? 0) : +new Date(b.dateReservation) - +new Date(a.dateReservation))),
-    [base, statutFilter],
+      .sort((a, b) => {
+        if (a.statutReservation === 'DISPONIBLE' && b.statutReservation !== 'DISPONIBLE') return -1
+        if (a.statutReservation !== 'DISPONIBLE' && b.statutReservation === 'DISPONIBLE') return 1
+        if (a.statutReservation === 'EN_ATTENTE' && b.statutReservation === 'EN_ATTENTE') {
+          return (a.rangFifo ?? 0) - (b.rangFifo ?? 0)
+        }
+        const delta = +new Date(b.dateReservation) - +new Date(a.dateReservation)
+        return dateSort === 'RECENT' ? delta : -delta
+      }),
+    [base, statutFilter, dateSort],
   )
 
   const counts = useMemo(() => {
@@ -215,7 +224,10 @@ export function ReservationsPage({ onRefreshShell }: ReservationsPageProps) {
   }
 
   const handleRemettre = (id: number) =>
-    run(() => apiPatch(`/api/reservations/${id}/remettre`), 'Exemplaire remis en prêt et réservation marquée satisfaite.')
+    run(
+      () => apiPatch(`/api/reservations/${id}/remettre`),
+      'Retrait validé : l’exemplaire est maintenant prêt sous forme d’emprunt actif.',
+    )
 
   const handleAnnuler = () => {
     if (!toCancel) return
@@ -238,9 +250,23 @@ export function ReservationsPage({ onRefreshShell }: ReservationsPageProps) {
       </header>
 
       <section className={`${CARD} space-y-3 p-4`}>
-        <div className="relative">
-          <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-on-neutral-soft" aria-hidden="true" />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ouvrage, adhérent ou code-barres…" aria-label="Rechercher une réservation" className={`${FIELD} h-11 ps-10`} />
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-on-neutral-soft" aria-hidden="true" />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ouvrage, adhérent ou code-barres…" aria-label="Rechercher une réservation" className={`${FIELD} h-11 ps-10`} />
+          </div>
+          <label className="flex items-center gap-2 text-xs font-semibold text-on-neutral-soft">
+            <span>Ordre</span>
+            <select
+              value={dateSort}
+              onChange={(event) => setDateSort(event.target.value as DateSort)}
+              className={`${FIELD} w-full sm:w-44`}
+              aria-label="Ordre des réservations"
+            >
+              <option value="RECENT">Plus récentes</option>
+              <option value="ANCIEN">Plus anciennes</option>
+            </select>
+          </label>
         </div>
         <div role="group" aria-label="Statut" className="flex flex-wrap gap-1.5">
           {(['ALL', ...STATUT_KEYS] as (Statut | 'ALL')[]).map((s) => {
@@ -336,7 +362,7 @@ export function ReservationsPage({ onRefreshShell }: ReservationsPageProps) {
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-2">
                         {r.statutReservation === 'DISPONIBLE' && (
-                          <button type="button" disabled={busy} onClick={() => void handleRemettre(r.id)} className={`${SMALL_BTN} bg-accent text-on-accent hover:opacity-90`}>Remettre en prêt</button>
+                          <button type="button" disabled={busy} onClick={() => void handleRemettre(r.id)} className={`${SMALL_BTN} bg-accent text-on-accent hover:opacity-90`}>Valider le retrait</button>
                         )}
                         {(r.statutReservation === 'DISPONIBLE' || r.statutReservation === 'EN_ATTENTE') ? (
                           <button type="button" disabled={busy} onClick={() => setToCancel(r)} className={`${SMALL_BTN} border border-outline text-danger hover:bg-danger-soft`}>Annuler</button>

@@ -21,7 +21,7 @@ const NEUTRALS: Record<'light' | 'dark', Tokens> = {
   },
   dark: {
     background: '#0d1015', 'on-background': '#f8fafc', surface: '#151a21', 'surface-container': '#1b212a', 'surface-container-low': '#1c222b', 'surface-container-high': '#252d38', 'surface-container-highest': '#303a48',
-    outline: '#262d38', 'outline-strong': '#364050', 'on-surface': '#f8fafc', 'on-surface-variant': '#dbe3ec', 'on-neutral-soft': '#c5cfdb',
+    outline: '#262d38', 'outline-strong': '#364050', 'on-surface': '#ffffff', 'on-surface-variant': '#edf2f7', 'on-neutral-soft': '#d8e0e8',
     danger: '#f87171', 'on-danger': '#1a0b0b', 'danger-soft': '#3a1618', 'on-danger-soft': '#fecaca', success: '#4ade80',
     'success-soft': '#12321f', 'on-success-soft': '#86efac', warning: '#fbbf24', 'warning-soft': '#352812', 'on-warning-soft': '#fde68a',
     info: '#60a5fa', 'info-soft': '#142d47', 'on-info-soft': '#bfdbfe',

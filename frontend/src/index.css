@@ -118,7 +118,23 @@
 
   .dark input::placeholder,
   .dark textarea::placeholder {
-    color: #aeb8c6;
+    color: #d8e0e8;
+  }
+
+  .dark,
+  .dark body,
+  .dark table,
+  .dark th,
+  .dark td {
+    color: #ffffff;
+  }
+
+  .dark .text-on-neutral-soft {
+    color: #d8e0e8;
+  }
+
+  .dark .text-on-surface-variant {
+    color: #edf2f7;
   }
 
   .dark .text-primary {
