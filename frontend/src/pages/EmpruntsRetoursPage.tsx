@@ -108,10 +108,6 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
     reservation.dateExpiration
     && new Date(reservation.dateExpiration).getTime() <= Date.now(),
   )
-  const attenteSelectionnee = reservationsAdherent.find((reservation) =>
-    reservation.statutReservation === 'EN_ATTENTE'
-    && reservation.idOuvrage === selectedOuvrage?.id,
-  )
   const adherentsFiltres = useMemo(() => {
     const q = adherentSearch.trim().toLowerCase()
     return adherents.filter((adherent) =>
@@ -122,6 +118,10 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
   }, [adherents, adherentSearch])
 
   const selectedOuvrage = ouvrages.find((ouvrage) => String(ouvrage.id) === selectedOuvrageId) ?? null
+  const attenteSelectionnee = reservationsAdherent.find((reservation) =>
+    reservation.statutReservation === 'EN_ATTENTE'
+    && reservation.idOuvrage === selectedOuvrage?.id,
+  )
   const codeOuvrage = selectedOuvrage
   const reservationSelectionnee = reservations.find((reservation) =>
     reservation.statutReservation === 'DISPONIBLE'
