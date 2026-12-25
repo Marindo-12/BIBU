@@ -10,6 +10,7 @@ interface EmpruntsRetoursPageProps {
 
 type Mode = 'PRET' | 'RETOUR'
 type Filter = 'ALL' | 'EN_COURS' | 'RETARD' | 'RETOURNE'
+type LoanSort = 'RECENT' | 'ANCIEN'
 type Feedback = { ok: boolean; text: string } | null
 
 const fmtDate = (iso: string, opts?: Intl.DateTimeFormatOptions) =>
@@ -45,6 +46,7 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
   const [codeBarres, setCodeBarres] = useState(initialCodeBarres)
   const [returnCode, setReturnCode] = useState('')
   const [filter, setFilter] = useState<Filter>('ALL')
+  const [loanSort, setLoanSort] = useState<LoanSort>('RECENT')
   const [search, setSearch] = useState('')
   const [loanFeedback, setLoanFeedback] = useState<Feedback>(null)
   const [returnFeedback, setReturnFeedback] = useState<Feedback>(null)
@@ -182,8 +184,11 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
       if (filter === 'RETARD' && !e.estEnRetard) return false
       if (filter === 'RETOURNE' && e.statut !== 'RETOURNE') return false
       return !q || [e.adherentNom, e.titreOuvrage, e.codeBarres].some((v) => v.toLowerCase().includes(q))
+    }).sort((a, b) => {
+      const delta = new Date(b.dateEmprunt).getTime() - new Date(a.dateEmprunt).getTime()
+      return loanSort === 'RECENT' ? delta : -delta
     })
-  }, [emprunts, filter, search])
+  }, [emprunts, filter, search, loanSort])
 
   const quotaFull = !!selectedAdherent && selectedAdherent.nbEmpruntsActifs >= selectedAdherent.quotaEmprunt
   let loanBlockReason: string | null = null
@@ -521,6 +526,18 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
               <span className="sr-only">Rechercher un emprunt</span>
               <Search className="w-4 h-4 absolute left-gutter-sm top-1/2 -translate-y-1/2 text-on-neutral-soft" aria-hidden="true" />
               <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Adhérent, titre ou code-barres" className={`${inputCls} w-full pl-9`} />
+            </label>
+            <label className="flex items-center gap-gutter-xs text-label-sm text-on-neutral-soft">
+              <span>Tri</span>
+              <select
+                value={loanSort}
+                onChange={(event) => setLoanSort(event.target.value as LoanSort)}
+                aria-label="Trier les emprunts"
+                className={`${inputCls} w-full sm:w-44`}
+              >
+                <option value="RECENT">Plus récents</option>
+                <option value="ANCIEN">Plus anciens</option>
+              </select>
             </label>
           </div>
           <FeedbackBanner feedback={tableFeedback} />
