@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { AlertCircle, BookCheck, BookPlus, CheckCircle2, Search } from 'lucide-react'
+import { AlertCircle, BookCheck, BookPlus, CheckCircle2, Search, UserRound } from 'lucide-react'
 import { apiGet, apiPatch, apiPost } from '../api'
-import type { Adherent, EmpruntRecord, Ouvrage } from '../types'
+import type { Adherent, EmpruntRecord, Exemplaire, Ouvrage, ReservationRecord } from '../types'
 
 interface EmpruntsRetoursPageProps {
   initialCodeBarres?: string
@@ -52,18 +52,27 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
   const [loadError, setLoadError] = useState<string | null>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [ouvrages, setOuvrages] = useState<Ouvrage[]>([])
+  const [adherentSearch, setAdherentSearch] = useState('')
+  const [ouvrageSearch, setOuvrageSearch] = useState('')
+  const [selectedOuvrageId, setSelectedOuvrageId] = useState('')
+  const [exemplaires, setExemplaires] = useState<Exemplaire[]>([])
+  const [reservations, setReservations] = useState<ReservationRecord[]>([])
 
   const load = useCallback(() => {
     Promise.all([
       apiGet<Adherent[]>('/api/adherents'),
       apiGet<EmpruntRecord[]>('/api/emprunts'),
       apiGet<Ouvrage[]>('/api/ouvrages'),
+      apiGet<Exemplaire[]>('/api/exemplaires'),
+      apiGet<ReservationRecord[]>('/api/reservations'),
     ])
-      .then(([a, e, o]) => {
+      .then(([a, e, o, ex, r]) => {
         setLoadError(null)
         setAdherents(a ?? [])
         setEmprunts(e ?? [])
         setOuvrages(o ?? [])
+        setExemplaires(ex ?? [])
+        setReservations(r ?? [])
         setNowMs(Date.now())
         setSelectedAdherentId((prev) => prev || (a?.[0] ? String(a[0].id) : ''))
       })
@@ -80,12 +89,53 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
   }
 
   const selectedAdherent = adherents.find((a) => String(a.id) === selectedAdherentId) ?? null
-  const codeOuvrage = ouvrages.find((ouvrage) =>
-    ouvrage.codesDisponibles.some((code) => code.toUpperCase() === codeBarres.trim().toUpperCase()),
+  const adherentsFiltres = useMemo(() => {
+    const q = adherentSearch.trim().toLowerCase()
+    return adherents.filter((adherent) =>
+      !q || `${adherent.numeroInscription} ${adherent.prenom} ${adherent.nom}`
+        .toLowerCase()
+        .includes(q),
+    )
+  }, [adherents, adherentSearch])
+
+  const selectedOuvrage = ouvrages.find((ouvrage) => String(ouvrage.id) === selectedOuvrageId) ?? null
+  const codeOuvrage = selectedOuvrage
+  const reservationSelectionnee = reservations.find((reservation) =>
+    reservation.statutReservation === 'DISPONIBLE'
+    && reservation.idAdherent === selectedAdherent?.id
+    && reservation.idOuvrage === selectedOuvrage?.id,
   )
+  const exemplairesDisponibles = exemplaires.filter((exemplaire) =>
+    exemplaire.idOuvrage === selectedOuvrage?.id
+    && (exemplaire.statutExemplaire === 'DISPONIBLE'
+      || (exemplaire.statutExemplaire === 'RESERVE'
+        && reservationSelectionnee?.codeBarresAttribue?.toUpperCase() === exemplaire.codeBarres.toUpperCase())),
+  )
+  const ouvragesFiltres = useMemo(() => {
+    const q = ouvrageSearch.trim().toLowerCase()
+    return ouvrages.filter((ouvrage) =>
+      !q || `${ouvrage.titre} ${ouvrage.auteursLabel} ${ouvrage.isbn} ${ouvrage.domaine}`
+        .toLowerCase()
+        .includes(q),
+    )
+  }, [ouvrages, ouvrageSearch])
   const dureeEmpruntAffichee = codeOuvrage?.dureeEmpruntJours
     ?? selectedAdherent?.dureeEmpruntJours
     ?? 0
+
+  useEffect(() => {
+    if (!selectedOuvrage) {
+      setCodeBarres('')
+      return
+    }
+    const reservedCode = reservationSelectionnee?.codeBarresAttribue?.toUpperCase()
+    const reservedCopy = reservedCode
+      ? exemplaires.find((exemplaire) => exemplaire.codeBarres.toUpperCase() === reservedCode)
+      : null
+    const copy = reservedCopy
+      ?? exemplairesDisponibles.find((exemplaire) => exemplaire.statutExemplaire === 'DISPONIBLE')
+    setCodeBarres(copy?.codeBarres ?? '')
+  }, [reservationSelectionnee, selectedOuvrage, exemplairesDisponibles])
 
   const counts: Record<Filter, number> = {
     ALL: emprunts.length,
@@ -112,13 +162,11 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
   const quotaFull = !!selectedAdherent && selectedAdherent.nbEmpruntsActifs >= selectedAdherent.quotaEmprunt
   const loanBlockReason = !selectedAdherent
     ? 'Choisissez un adhérent.'
-    : selectedAdherent.estBloque
-      ? 'Cet adhérent est bloqué : il ne peut pas emprunter.'
-      : quotaFull
-        ? 'Le quota d’emprunts de cet adhérent est atteint.'
-        : !codeBarres.trim()
-          ? 'Scannez ou saisissez le code-barres de l’exemplaire.'
-          : null
+    : !selectedOuvrage
+      ? 'Choisissez l’ouvrage à emprunter.'
+      : !codeBarres.trim()
+        ? 'Aucun exemplaire disponible pour cet ouvrage.'
+        : null
 
   async function handleLoanSubmit(e: FormEvent) {
     e.preventDefault()
@@ -243,23 +291,98 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
 
         {mode === 'PRET' ? (
           <form onSubmit={handleLoanSubmit} className="p-gutter-lg flex flex-col gap-gutter-md">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Adhérent</span>
-                <select required value={selectedAdherentId} onChange={(e) => setSelectedAdherentId(e.target.value)} className={inputCls}>
-                  <option value="">Choisir un adhérent</option>
-                  {adherents.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.numeroInscription} — {a.prenom} {a.nom}
-                    </option>
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-gutter-lg">
+              <section className="rounded-DEFAULT border border-outline p-gutter-md">
+                <div className="flex items-center gap-gutter-sm mb-gutter-md">
+                  <UserRound className="h-5 w-5 text-primary" />
+                  <div>
+                    <h3 className="font-label text-label-lg text-primary">1. Choisir l’adhérent</h3>
+                    <p className="text-label-sm text-on-neutral-soft">Recherche par nom, prénom ou numéro.</p>
+                  </div>
+                </div>
+                <label className="relative block">
+                  <Search className="absolute left-gutter-sm top-1/2 h-4 w-4 -translate-y-1/2 text-on-neutral-soft" />
+                  <input
+                    type="search"
+                    value={adherentSearch}
+                    onChange={(event) => setAdherentSearch(event.target.value)}
+                    placeholder="Rechercher un adhérent…"
+                    className={`${inputCls} w-full pl-9`}
+                  />
+                </label>
+                <div className="mt-gutter-sm max-h-52 overflow-y-auto rounded-DEFAULT border border-outline divide-y divide-outline">
+                  {adherentsFiltres.map((adherent) => (
+                    <button
+                      type="button"
+                      key={adherent.id}
+                      onClick={() => setSelectedAdherentId(String(adherent.id))}
+                      className={`flex w-full items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm text-left ${selectedAdherentId === String(adherent.id) ? 'bg-accent-soft text-on-accent-soft' : 'hover:bg-surface-container-low'}`}
+                    >
+                      <span>
+                        <span className="block font-label text-label-md">{adherent.prenom} {adherent.nom}</span>
+                        <span className="block text-label-sm text-on-neutral-soft">{adherent.numeroInscription}</span>
+                      </span>
+                      {selectedAdherentId === String(adherent.id) && <CheckCircle2 className="h-4 w-4" />}
+                    </button>
                   ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Code-barres de l’exemplaire</span>
-                <input type="text" required value={codeBarres} onChange={(e) => setCodeBarres(e.target.value)} placeholder="EX-2022-0401" className={inputCls} />
-              </label>
+                  {adherentsFiltres.length === 0 && <p className="p-gutter-md text-center text-label-sm text-on-neutral-soft">Aucun adhérent trouvé.</p>}
+                </div>
+              </section>
+
+              <section className="rounded-DEFAULT border border-outline p-gutter-md">
+                <div className="flex items-center gap-gutter-sm mb-gutter-md">
+                  <BookPlus className="h-5 w-5 text-primary" />
+                  <div>
+                    <h3 className="font-label text-label-lg text-primary">2. Choisir l’ouvrage</h3>
+                    <p className="text-label-sm text-on-neutral-soft">Seuls les exemplaires disponibles sont proposés.</p>
+                  </div>
+                </div>
+                <label className="relative block">
+                  <Search className="absolute left-gutter-sm top-1/2 h-4 w-4 -translate-y-1/2 text-on-neutral-soft" />
+                  <input
+                    type="search"
+                    value={ouvrageSearch}
+                    onChange={(event) => setOuvrageSearch(event.target.value)}
+                    placeholder="Titre, auteur, ISBN ou domaine…"
+                    className={`${inputCls} w-full pl-9`}
+                  />
+                </label>
+                <div className="mt-gutter-sm max-h-52 overflow-y-auto rounded-DEFAULT border border-outline divide-y divide-outline">
+                  {ouvragesFiltres.filter((ouvrage) => ouvrage.disponibles > 0).map((ouvrage) => (
+                    <button
+                      type="button"
+                      key={ouvrage.id}
+                      onClick={() => setSelectedOuvrageId(String(ouvrage.id))}
+                      className={`flex w-full items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm text-left ${selectedOuvrageId === String(ouvrage.id) ? 'bg-accent-soft text-on-accent-soft' : 'hover:bg-surface-container-low'}`}
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate font-label text-label-md">{ouvrage.titre}</span>
+                        <span className="block truncate text-label-sm text-on-neutral-soft">{ouvrage.auteursLabel || ouvrage.editeur} · {ouvrage.disponibles} disponible(s)</span>
+                      </span>
+                      {selectedOuvrageId === String(ouvrage.id) && <CheckCircle2 className="h-4 w-4 shrink-0" />}
+                    </button>
+                  ))}
+                  {ouvragesFiltres.filter((ouvrage) => ouvrage.disponibles > 0).length === 0 && <p className="p-gutter-md text-center text-label-sm text-on-neutral-soft">Aucun ouvrage disponible trouvé.</p>}
+                </div>
+              </section>
             </div>
+
+            {selectedAdherent && selectedOuvrage && codeBarres && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md rounded-DEFAULT border border-accent bg-accent-soft p-gutter-md text-on-accent-soft">
+                <div>
+                  <span className="block text-label-sm opacity-75">Adhérent</span>
+                  <strong className="font-label text-label-md">{selectedAdherent.prenom} {selectedAdherent.nom}</strong>
+                </div>
+                <div>
+                  <span className="block text-label-sm opacity-75">Ouvrage</span>
+                  <strong className="block truncate font-label text-label-md">{selectedOuvrage.titre}</strong>
+                </div>
+                <div>
+                  <span className="block text-label-sm opacity-75">Code-barres automatique</span>
+                  <strong className="font-mono text-label-lg">{codeBarres}</strong>
+                </div>
+              </div>
+            )}
 
             {selectedAdherent && (
               <dl className="flex flex-wrap gap-x-gutter-lg gap-y-gutter-sm p-gutter-md rounded-DEFAULT bg-surface-container-low font-label text-label-md tabular-nums">
