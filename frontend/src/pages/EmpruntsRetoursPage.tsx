@@ -89,6 +89,18 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
   }
 
   const selectedAdherent = adherents.find((a) => String(a.id) === selectedAdherentId) ?? null
+  const reservationsAdherent = reservations.filter((reservation) =>
+    reservation.idAdherent === selectedAdherent?.id
+    && reservation.statutReservation === 'DISPONIBLE',
+  )
+  const reservationValide = reservationsAdherent.find((reservation) =>
+    reservation.dateExpiration
+    && new Date(reservation.dateExpiration).getTime() > Date.now(),
+  )
+  const reservationExpiree = reservationsAdherent.find((reservation) =>
+    reservation.dateExpiration
+    && new Date(reservation.dateExpiration).getTime() <= Date.now(),
+  )
   const adherentsFiltres = useMemo(() => {
     const q = adherentSearch.trim().toLowerCase()
     return adherents.filter((adherent) =>
@@ -103,7 +115,9 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
   const reservationSelectionnee = reservations.find((reservation) =>
     reservation.statutReservation === 'DISPONIBLE'
     && reservation.idAdherent === selectedAdherent?.id
-    && reservation.idOuvrage === selectedOuvrage?.id,
+    && reservation.idOuvrage === selectedOuvrage?.id
+    && reservation.dateExpiration
+    && new Date(reservation.dateExpiration).getTime() > Date.now(),
   )
   const exemplairesDisponibles = exemplaires.filter((exemplaire) =>
     exemplaire.idOuvrage === selectedOuvrage?.id
@@ -122,6 +136,18 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
   const dureeEmpruntAffichee = codeOuvrage?.dureeEmpruntJours
     ?? selectedAdherent?.dureeEmpruntJours
     ?? 0
+
+  useEffect(() => {
+    if (selectedAdherent && reservationValide) {
+      setSelectedOuvrageId(String(reservationValide.idOuvrage))
+      setOuvrageSearch(reservationValide.titreOuvrage)
+      return
+    }
+    if (selectedAdherent) {
+      setSelectedOuvrageId('')
+      setCodeBarres('')
+    }
+  }, [selectedAdherent, reservationValide])
 
   useEffect(() => {
     if (!selectedOuvrage) {
@@ -160,13 +186,20 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
   }, [emprunts, filter, search])
 
   const quotaFull = !!selectedAdherent && selectedAdherent.nbEmpruntsActifs >= selectedAdherent.quotaEmprunt
-  const loanBlockReason = !selectedAdherent
-    ? 'Choisissez un adhérent.'
-    : !selectedOuvrage
-      ? 'Choisissez l’ouvrage à emprunter.'
-      : !codeBarres.trim()
-        ? 'Aucun exemplaire disponible pour cet ouvrage.'
-        : null
+  let loanBlockReason: string | null = null
+  if (!selectedAdherent) {
+    loanBlockReason = 'Choisissez un adhérent.'
+  } else if (reservationExpiree) {
+    loanBlockReason = 'La réservation est expirée : aucun emprunt ne peut être créé.'
+  } else if (reservationValide && selectedOuvrage?.id !== reservationValide.idOuvrage) {
+    loanBlockReason = 'Cet adhérent a déjà une réservation valide : sélectionnez l’ouvrage réservé.'
+  } else if (reservationsAdherent.length === 0) {
+    loanBlockReason = 'Cet adhérent n’a aucune réservation valide.'
+  } else if (!selectedOuvrage) {
+    loanBlockReason = 'Choisissez l’ouvrage réservé.'
+  } else if (!codeBarres.trim()) {
+    loanBlockReason = 'Aucun exemplaire disponible pour cet ouvrage.'
+  }
 
   async function handleLoanSubmit(e: FormEvent) {
     e.preventDefault()
@@ -315,7 +348,11 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
                     <button
                       type="button"
                       key={adherent.id}
-                      onClick={() => setSelectedAdherentId(String(adherent.id))}
+                      onClick={() => {
+                        setSelectedAdherentId(String(adherent.id))
+                        setSelectedOuvrageId('')
+                        setCodeBarres('')
+                      }}
                       className={`flex w-full items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm text-left ${selectedAdherentId === String(adherent.id) ? 'bg-accent-soft text-on-accent-soft' : 'hover:bg-surface-container-low'}`}
                     >
                       <span>
@@ -327,6 +364,24 @@ export function EmpruntsRetoursPage({ initialCodeBarres = '', onRefreshShell }: 
                   ))}
                   {adherentsFiltres.length === 0 && <p className="p-gutter-md text-center text-label-sm text-on-neutral-soft">Aucun adhérent trouvé.</p>}
                 </div>
+                {selectedAdherent && (
+                  reservationValide ? (
+                    <div className="mt-gutter-sm rounded-DEFAULT border border-success bg-success-soft p-gutter-sm text-on-success-soft">
+                      Réservation valide : <strong>{reservationValide.titreOuvrage}</strong>
+                      {reservationValide.dateExpiration
+                        ? ` · expire le ${new Date(reservationValide.dateExpiration).toLocaleString('fr-FR')}`
+                        : ''}
+                    </div>
+                  ) : reservationExpiree ? (
+                    <div className="mt-gutter-sm rounded-DEFAULT border border-danger bg-danger-soft p-gutter-sm text-on-danger-soft">
+                      Cette réservation a expiré depuis le {new Date(reservationExpiree.dateExpiration!).toLocaleString('fr-FR')}. Aucun emprunt ne peut être créé avec cette réservation.
+                    </div>
+                  ) : (
+                    <div className="mt-gutter-sm rounded-DEFAULT border border-outline bg-surface-container-low p-gutter-sm text-on-neutral-soft">
+                      Cette adhérent n’a aucune réservation valide de moins de 48 heures.
+                    </div>
+                  )
+                )}
               </section>
 
               <section className="rounded-DEFAULT border border-outline p-gutter-md">
