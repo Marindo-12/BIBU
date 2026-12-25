@@ -27,6 +27,8 @@ public class AppareilFiableService {
         if (token == null || token.length() > 100) return false;
         String empreinte = empreinte(token);
         LocalDateTime maintenant = LocalDateTime.now(clock);
+        jdbc.sql("DELETE FROM appareil_fiable WHERE id_utilisateur = :id AND date_expiration <= :maintenant")
+                .param("id", utilisateurId).param("maintenant", maintenant).update();
         int correspondances = jdbc.sql("SELECT COUNT(*) FROM appareil_fiable WHERE id_utilisateur = :id " +
                         "AND empreinte_token = :empreinte AND date_expiration > :maintenant")
                 .param("id", utilisateurId).param("empreinte", empreinte).param("maintenant", maintenant)

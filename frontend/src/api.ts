@@ -145,7 +145,6 @@ export async function apiLogin(identifiant: string, password: string): Promise<A
     body: JSON.stringify({ identifiant, password, trustedDeviceToken: localStorage.getItem(TRUSTED_DEVICE_KEY) }),
   }, false)
   localStorage.setItem(TOKEN_KEY, result.token)
-  if (result.verification2faRequise) localStorage.removeItem(TRUSTED_DEVICE_KEY)
   return result
 }
 
